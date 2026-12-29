@@ -90,12 +90,12 @@ Settled by the Q&A on 2026-12-29:
 These are Autumn's calls, not the agent's — mostly for later slices:
 
 - **The ladder itself** (D5): the rungs above are proposed; reorder or cut them freely.
-- **The last coarse details** — the starting biome set, tool tiers, world height and spawn — are the
-  closing Q&A round. Everything settled so far is D7–D43.
 - **Slice-level details** (palette hexes, recipes, creature designs, ore names) are decided with Autumn
   as each slice is built, not before.
 - **Far out:** a Distant Horizons-style LOD far terrain (D41), the dedicated server (D16, D20),
   dimensions (D12, D26, D27), survival (D8, D13, D22–D25, D36).
+
+The coarse Q&A is done on 2026-12-29: D7–D47. The plan and the decision log are the record.
 
 Technical calls (chunk dimensions, save format, block size) are made in code and recorded in
 `docs/DECISIONS.md` when the slice that needs them is built.

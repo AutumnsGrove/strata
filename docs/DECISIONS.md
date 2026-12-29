@@ -279,3 +279,32 @@ object before any chunk exists.
 
 **2026-12-29.** Autumn's call. First run opens 1280×720 windowed, resizable and centred; the size and
 position are saved in `user://settings` and restored on the next run.
+
+## D44 — The five starting biomes
+
+**2026-12-29.** Autumn's call for D38: plains, forest, desert, snowy tundra and mountains. Each is a
+data record — blocks, height shape, features, colours, weather:
+
+| Biome | Ground | Weather |
+|---|---|---|
+| Plains | grass, gentle hills, flowers | rain |
+| Forest | grass, many trees | rain |
+| Desert | sand, sandstone, dunes | clear |
+| Snowy tundra | snow, ice, frozen water | snow |
+| Mountains | stone, steep terrain, snow caps | snow (thunder elsewhere, never desert) |
+
+## D45 — Four classic tool tiers
+
+**2026-12-29.** Autumn's call. Wood → stone → iron → diamond, each tier faster and able to mine the next
+material, with the usual hardness gates (stone needs wood or better, iron needs stone or better,
+diamond needs iron or better).
+
+## D46 — Worlds are 384 blocks tall, -64 to 319
+
+**2026-12-29.** Autumn's call: the classic vertical range. Bedrock at the bottom (-64), sea level around
+64, build ceiling at 319. That is 24 vertical sections of 16 per chunk column.
+
+## D47 — A new player spawns at x=0, z=0 on the surface
+
+**2026-12-29.** Autumn's call. No spawn search: the surface at the origin, whatever the seed puts there.
+If that is water, the player starts in or on the water.
