@@ -30,7 +30,8 @@ func _run() -> void:
 
 	_check("the root is a Node3D", main is Node3D, "got %s" % main.get_class())
 	_check("the root script ran _ready", main.booted)
-	_check("the root has no children yet", main.get_child_count() == 0)
+	_check("the root has its scene children", main.get_child_count() > 0,
+		"got %d" % main.get_child_count())
 
 	main.queue_free()
 	await process_frame

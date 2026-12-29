@@ -62,3 +62,9 @@ toggle_view={
 
 3d_physics/layer_1="world"
 3d_physics/layer_2="player"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/size/resizable=true
