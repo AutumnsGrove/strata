@@ -329,3 +329,11 @@ with `smoothstep`, and callers advance time themselves — nothing reads the wal
 built as BoxMeshes from named proportions, feet at the player origin and head at 1.8 units. Three
 text-grid tiles — skin, shirt, pants — are baked by the same tool as blocks and use nearest
 filtering. The body is hidden in first person and shown in third.
+
+## D51 — S1 controls, body origin and physics layers
+
+**2026-12-29.** Technical call for S1 (D17). The player's origin is at its feet, with the eye at
+1.6 units; the body is on physics layer 2 (`player`) and collides only with layer 1 (`world`).
+InputMap actions: WASD move, mouse look, Space jump/ascend, Shift descend, F toggles fly, V toggles
+first/third person, Escape releases the mouse and a click recaptures it. On foot gravity and jump
+apply; in fly mode movement is camera-relative and ignores gravity.
