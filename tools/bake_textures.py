@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Bake Strata's text-grid block textures to PNG.
 
-Each block texture is a 16x16 grid of palette characters in textures/blocks/<name>.txt.
+Each texture is a 16x16 grid of palette characters in textures/<group>/<name>.txt.
 The palette lives in textures/palette.txt. The tool writes 16x16 RGBA PNGs to
 textures/baked/<name>.png using only the Python standard library, so a tile is
 reviewable in a diff and regenerable on any machine.
@@ -20,9 +20,9 @@ import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-TILE_DIR = ROOT / "textures" / "blocks"
-PALETTE_FILE = ROOT / "textures" / "palette.txt"
-OUT_DIR = ROOT / "textures" / "baked"
+TEXTURE_ROOT = ROOT / "textures"
+PALETTE_FILE = TEXTURE_ROOT / "palette.txt"
+OUT_DIR = TEXTURE_ROOT / "baked"
 GRID_SIZE = 16
 
 
@@ -96,9 +96,17 @@ def main() -> int:
     args = parser.parse_args()
 
     palette = load_palette(PALETTE_FILE)
-    tiles = sorted(TILE_DIR.glob("*.txt"))
+    tiles = sorted(
+        path
+        for path in TEXTURE_ROOT.rglob("*.txt")
+        if path.name != "palette.txt" and OUT_DIR not in path.parents
+    )
     if not tiles:
-        print(f"bake_textures: no tiles in {TILE_DIR}", file=sys.stderr)
+        print(f"bake_textures: no tiles under {TEXTURE_ROOT}", file=sys.stderr)
+        return 1
+    names = [tile.stem for tile in tiles]
+    if len(set(names)) != len(names):
+        print("bake_textures: two tiles share a name", file=sys.stderr)
         return 1
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)

@@ -13,7 +13,7 @@ make run            # open the project window
 make test           # headless checks
 make validate       # gda static validate + preflight (local tooling)
 make check          # test + guard, what the hook and CI run
-make textures       # bake textures/blocks/*.txt to PNG
+make textures       # bake textures/**/*.txt to PNG
 godot -e --path .   # open the editor
 ```
 
@@ -25,7 +25,7 @@ and MCP server.
 | Path | What lives there |
 |---|---|
 | `project.godot` | The Godot project, text |
-| `textures/` | Block textures as 16×16 text grids and their baked PNGs |
+| `textures/` | Textures as 16×16 text grids and their baked PNGs |
 | `tools/` | Thin dev-only helper scripts (texture baker, capture) |
 | `scenes/` | `.tscn` scenes, text and diffable |
 | `scripts/` | GDScript |

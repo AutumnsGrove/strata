@@ -6,3 +6,9 @@ h #6fb94a grass_light
 d #8a5a3c dirt
 D #744a30 dirt_shade
 e #9c6a48 dirt_light
+s #d9a174 skin
+S #c48a5e skin_shade
+b #3f7fbf shirt
+B #32669c shirt_shade
+p #3d4c6b pants
+P #2f3b54 pants_shade

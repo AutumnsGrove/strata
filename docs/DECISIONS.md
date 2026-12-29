@@ -322,3 +322,10 @@ inspects faces, winding and UVs without a window.
 runs 0–600 and night 600–1020, and the sun travels a full circle across the cycle with a slight
 south tilt so no face is edge-on at noon. Direct daylight and moonlight ramp over the sun's elevation
 with `smoothstep`, and callers advance time themselves — nothing reads the wall clock.
+
+## D50 — The player body is six 1.8-unit boxes with three tiles
+
+**2026-12-29.** Technical call for S1 (D35). The player body is head, torso, two arms and two legs
+built as BoxMeshes from named proportions, feet at the player origin and head at 1.8 units. Three
+text-grid tiles — skin, shirt, pants — are baked by the same tool as blocks and use nearest
+filtering. The body is hidden in first person and shown in third.
