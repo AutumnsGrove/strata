@@ -308,3 +308,10 @@ diamond needs iron or better).
 
 **2026-12-29.** Autumn's call. No spawn search: the surface at the origin, whatever the seed puts there.
 If that is water, the player starts in or on the water.
+
+## D48 — A block is a unit cube with top, side and bottom surfaces
+
+**2026-12-29.** Technical call for S1. One block is a 1×1×1 cube centred on its origin, built as an
+ArrayMesh with three surfaces — top, four upright sides sharing one texture, bottom — and one tile
+per face with nearest filtering (D7). The builder (`BlockMesh.build`) is pure data, so a headless test
+inspects faces, winding and UVs without a window.
