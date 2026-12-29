@@ -63,6 +63,16 @@ func _run() -> void:
 
 	_check("the block casts shadows", block.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 
+	var body := block.get_node_or_null("Body") as StaticBody3D
+	_check("the block has a static body", body != null)
+	if body != null:
+		_check("the body is on the world physics layer", body.collision_layer == 1,
+			"got layer %d" % body.collision_layer)
+		var collision := body.get_node_or_null("Collision") as CollisionShape3D
+		var shape := collision.shape as BoxShape3D if collision != null else null
+		_check("the body has a unit box shape", shape != null and shape.size == Vector3.ONE,
+			"got %s" % (str(shape.size) if shape != null else "no shape"))
+
 	# Sad route: a block with no textures still builds without crashing, with empty materials.
 	var bare := (load("res://scripts/grass_block.gd") as GDScript).new() as MeshInstance3D
 	root.add_child(bare)
