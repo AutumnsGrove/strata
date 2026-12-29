@@ -28,8 +28,8 @@
 Headless runs prove data and state; they do not show pixels or feel. So:
 
 - A rung is not done until it has been **driven windowed and captured at 1:1**, with what it looked
-  like written down. Captures go in `screenshots/` (gitignored) and are never compared in CI — a PNG
-  is only true on the machine that drew it.
+  like written down in `docs/CAPTURES.md`. Captures go in `screenshots/` (gitignored) and are never
+  compared in CI — a PNG is only true on the machine that drew it.
 - Bound every windowed run: `timeout 20 godot --path . --quit-after 2` or a capture script that quits
   itself. Never leave a window open in an agent loop.
 - `gda scene preflight` printing `ready` is not "the scene works": read `diagnostics` too, and the boot

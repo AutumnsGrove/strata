@@ -308,3 +308,55 @@ diamond needs iron or better).
 
 **2026-12-29.** Autumn's call. No spawn search: the surface at the origin, whatever the seed puts there.
 If that is water, the player starts in or on the water.
+
+## D48 — A block is a unit cube with top, side and bottom surfaces
+
+**2026-12-29.** Technical call for S1. One block is a 1×1×1 cube centred on its origin, built as an
+ArrayMesh with three surfaces — top, four upright sides sharing one texture, bottom — and one tile
+per face with nearest filtering (D7). The builder (`BlockMesh.build`) is pure data, so a headless test
+inspects faces, winding and UVs without a window.
+
+## D49 — The clock starts at sunrise, with a 10:7 day and night split
+
+**2026-12-29.** Technical call for S1 (D31). `DayCycle` holds time in seconds; zero is sunrise, day
+runs 0–600 and night 600–1020, and the sun travels a full circle across the cycle with a slight
+south tilt so no face is edge-on at noon. Direct daylight and moonlight ramp over the sun's elevation
+with `smoothstep`, and callers advance time themselves — nothing reads the wall clock.
+
+## D50 — The player body is six 1.8-unit boxes with three tiles
+
+**2026-12-29.** Technical call for S1 (D35). The player body is head, torso, two arms and two legs
+built as BoxMeshes from named proportions, feet at the player origin and head at 1.8 units. Three
+text-grid tiles — skin, shirt, pants — are baked by the same tool as blocks and use nearest
+filtering. The body is hidden in first person and shown in third.
+
+## D51 — S1 controls, body origin and physics layers
+
+**2026-12-29.** Technical call for S1 (D17). The player's origin is at its feet, with the eye at
+1.6 units; the body is on physics layer 2 (`player`) and collides only with layer 1 (`world`).
+InputMap actions: WASD move, mouse look, Space jump/ascend, Shift descend, F toggles fly, V toggles
+first/third person, Escape releases the mouse and a click recaptures it. On foot gravity and jump
+apply; in fly mode movement is camera-relative and ignores gravity.
+
+## D52 — Window settings are a ConfigFile at user://settings
+
+**2026-12-29.** Technical call for S1 (D43). `user://settings` is a `ConfigFile` with a `[window]`
+section holding `size` and `position` as `Vector2i`. A missing, corrupt or wrong-typed file falls back
+to 1280×720 with no saved position and the caller centres the window; saved sizes below 640×360 clamp
+to that minimum, and negative positions are kept for monitors left of the primary. Saving happens on
+window close.
+
+## D53 — S1 lighting and sky numbers
+
+**2026-12-29.** Technical call for S1 (D15, D19, D42). The sky is a `ProceduralSkyMaterial` with
+top `#3873d9`, horizon `#add6fa` and a blue lower hemisphere (`#6b9ee6` to `#add6fa`); the sun is
+warm white at peak energy 1.4 with shadows on and max distance 60, the moon cool blue at 0.55. Ambient
+is a colour source `(0.72, 0.78, 0.9)` at 0.65 by day and 0.25 at night, with sky brightness 1.0 and
+0.18. The clock starts at 150 s, mid-morning. All of these are exports on the scene's DayNight node so
+they can be retuned in the scene file without touching a script.
+
+## D54 — S1 was accepted as-is and merged
+
+**2026-12-29.** Autumn's verdict on the S1 look: "once we are done here.... lets merge in and write a
+handoff for next session. we are done coding for today." S1 ships exactly as captured in
+`docs/CAPTURES.md`; the ladder moves to S2.

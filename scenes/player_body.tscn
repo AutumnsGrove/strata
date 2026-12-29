@@ -1,0 +1,12 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/player_body.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://textures/baked/player_skin.png" id="2_skin"]
+[ext_resource type="Texture2D" path="res://textures/baked/player_shirt.png" id="3_shirt"]
+[ext_resource type="Texture2D" path="res://textures/baked/player_pants.png" id="4_pants"]
+
+[node name="PlayerBody" type="Node3D"]
+script = ExtResource("1_script")
+skin_texture = ExtResource("2_skin")
+shirt_texture = ExtResource("3_shirt")
+pants_texture = ExtResource("4_pants")

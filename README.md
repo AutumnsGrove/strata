@@ -13,6 +13,7 @@ make run            # open the project window
 make test           # headless checks
 make validate       # gda static validate + preflight (local tooling)
 make check          # test + guard, what the hook and CI run
+make textures       # bake textures/**/*.txt to PNG
 godot -e --path .   # open the editor
 ```
 
@@ -24,6 +25,8 @@ and MCP server.
 | Path | What lives there |
 |---|---|
 | `project.godot` | The Godot project, text |
+| `textures/` | Textures as 16×16 text grids and their baked PNGs |
+| `tools/` | Thin dev-only helper scripts (texture baker, capture) |
 | `scenes/` | `.tscn` scenes, text and diffable |
 | `scripts/` | GDScript |
 | `tests/` | Headless `SceneTree` checks, one `*_test.gd` per rung or system |
@@ -33,4 +36,4 @@ and MCP server.
 | `.agents/skills/gda/` | The gda CLI skill, copied from Rig: how an agent drives Godot headless and live |
 
 Start with [`PLAN.md`](PLAN.md), then [`docs/STANDARDS.md`](docs/STANDARDS.md),
-[`docs/TESTING.md`](docs/TESTING.md) and [`docs/CI.md`](docs/CI.md).
+[`docs/TESTING.md`](docs/TESTING.md), [`docs/CI.md`](docs/CI.md) and [`docs/CAPTURES.md`](docs/CAPTURES.md).

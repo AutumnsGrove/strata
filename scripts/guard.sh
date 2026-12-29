@@ -4,6 +4,7 @@
 #   scripts/guard.sh artifacts   no engine cache, build, export or capture output is tracked
 #   scripts/guard.sh actions     every action is pinned by full commit SHA with its version beside it
 #   scripts/guard.sh reviewer    the pi-review caller and its settings are still in place
+#   scripts/guard.sh textures    every baked texture PNG still matches its text grid
 #   scripts/guard.sh all         all of the above
 #
 # The secret scan is not here: CI runs the gitleaks action on the pushed range and `make gitleaks` runs it
@@ -45,6 +46,12 @@ check_actions() {
   echo "guard: every action is pinned by SHA"
 }
 
+check_textures() {
+  # D10: the text grid is the contract. A baked PNG that drifted from its grid is a lie the game draws.
+  command -v python3 >/dev/null 2>&1 || fail "textures: python3 is needed to check the baked textures"
+  python3 tools/bake_textures.py --check || fail "textures: baked PNGs do not match their text grids"
+}
+
 check_reviewer() {
   # The reviewer is pi-review, and this repository commits only its caller: the job body lives in
   # AutumnsGrove/pi-extensions, called at @main. Edit .github/pi-review.json, never the workflow.
@@ -64,10 +71,12 @@ case "${1:-all}" in
   artifacts) check_artifacts ;;
   actions) check_actions ;;
   reviewer) check_reviewer ;;
+  textures) check_textures ;;
   all)
     check_artifacts
     check_actions
     check_reviewer
+    check_textures
     echo "guard: all green"
     ;;
   *) echo "usage: $0 [artifacts|actions|reviewer|all]" >&2; exit 2 ;;

@@ -1,6 +1,59 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
+[ext_resource type="PackedScene" path="res://scenes/grass_block.tscn" id="2_block"]
+[ext_resource type="PackedScene" path="res://scenes/player.tscn" id="3_player"]
+[ext_resource type="Script" path="res://scripts/day_night.gd" id="4_daynight"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
+sky_top_color = Color(0.22, 0.45, 0.85, 1)
+sky_horizon_color = Color(0.68, 0.84, 0.98, 1)
+ground_bottom_color = Color(0.42, 0.62, 0.9, 1)
+ground_horizon_color = Color(0.68, 0.84, 0.98, 1)
+sun_angle_max = 12.0
+sun_curve = 0.15
+
+[sub_resource type="Sky" id="Sky_main"]
+sky_material = SubResource("ProceduralSkyMaterial_sky")
+
+[sub_resource type="Environment" id="Environment_main"]
+background_mode = 2
+sky = SubResource("Sky_main")
+ambient_light_source = 2
+ambient_light_color = Color(0.72, 0.78, 0.9, 1)
+ambient_light_energy = 0.65
+background_energy_multiplier = 1.0
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1_main")
+
+[node name="World" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_main")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+light_color = Color(1, 0.96, 0.88, 1)
+light_energy = 1.4
+shadow_enabled = true
+directional_shadow_max_distance = 60.0
+
+[node name="Moon" type="DirectionalLight3D" parent="."]
+light_color = Color(0.62, 0.74, 1, 1)
+light_energy = 0.2
+
+[node name="DayNight" type="Node" parent="." node_paths=PackedStringArray("sun", "moon", "world_environment")]
+script = ExtResource("4_daynight")
+sun = NodePath("../Sun")
+moon = NodePath("../Moon")
+world_environment = NodePath("../World")
+start_time = 150.0
+sun_peak_energy = 1.4
+moon_peak_energy = 0.55
+day_ambient_energy = 0.65
+night_ambient_energy = 0.25
+day_sky_energy = 1.0
+night_sky_energy = 0.18
+
+[node name="GrassBlock" parent="." instance=ExtResource("2_block")]
+
+[node name="Player" parent="." instance=ExtResource("3_player")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
