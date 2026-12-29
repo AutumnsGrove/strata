@@ -154,3 +154,30 @@ now.
 **2026-12-29.** Autumn's call. The first system that proves blocks affect their neighbours is water
 flow: sources, levels, falling and spreading. S6 is scoped by this; falling blocks, signals, machines
 and farming follow as later rungs.
+
+## D22 — Survival starts with inventory, crafting and tools
+
+**2026-12-29.** Autumn's call. After the creative build is done, the first survival group is the
+classic loop: gather blocks, craft planks, a workbench and tools, then stone tools. It gives every
+other survival system something to feed before hunger or mobs arrive.
+
+## D23 — The first mobs are a pair: one passive, one hostile
+
+**2026-12-29.** Autumn's call. The creature system first proves itself with one passive creature
+(wanders, eats, drops food) and one hostile (spawns in the dark, chases, hits). A creature type is data
+plus a script from the start, so more are added without a new system.
+
+## D24 — Crafting is classic grids with recipe hints
+
+**2026-12-29.** Autumn's call. A 2×2 grid in the inventory and a 3×3 grid at a workbench, with a
+recipe hint panel that shows the available shapes. No recipe-menu shortcut by default.
+
+## D25 — Death drops the inventory at the spot; respawn at spawn
+
+**2026-12-29.** Autumn's call. On death, the inventory drops where you fell and can be picked back up;
+you respawn at the world spawn. A per-world keep-inventory option exists for gentler worlds.
+
+## D26 — The dark dimension is ruins and salvage
+
+**2026-12-29.** Autumn's call. The other half of D12 is a ruined place: broken structures, metal and
+brick, old machines, quiet and wrong. It has no natural daylight.
