@@ -209,3 +209,10 @@ early, not as late polish. The music is written in a music-as-code language and 
 
 **2026-12-29.** Autumn's call. About 10 minutes of day and 7 minutes of night, roughly a 17-minute full
 cycle.
+
+## D32 — Music is written in Strudel
+
+**2026-12-29.** Autumn named it: the music-as-code language for D30 is **Strudel** (the browser
+live-coding pattern language, the JavaScript port of TidalCycles). Tracks live as readable `.strudel.js`
+source in the repo, so music is edited and reviewed like everything else. How the rendered music reaches
+the game — exported audio files, or patterns played in-engine by a GDScript port — is the next question.
