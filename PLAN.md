@@ -90,8 +90,8 @@ Settled by the Q&A on 2026-12-29:
 These are Autumn's calls, not the agent's — mostly for later slices:
 
 - **The ladder itself** (D5): the rungs above are proposed; reorder or cut them freely.
-- **The finer details** — portals, world management, creative tools, sound and day length — are being
-  settled in the same Q&A; every answer lands in `docs/DECISIONS.md`.
+- **Biomes, weather and view distance** are the last coarse details in the Q&A (`docs/DECISIONS.md`).
+  Everything settled so far is D7–D37.
 
 Technical calls (chunk dimensions, save format, block size) are made in code and recorded in
 `docs/DECISIONS.md` when the slice that needs them is built.
