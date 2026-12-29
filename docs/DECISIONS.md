@@ -345,3 +345,12 @@ section holding `size` and `position` as `Vector2i`. A missing, corrupt or wrong
 to 1280×720 with no saved position and the caller centres the window; saved sizes below 640×360 clamp
 to that minimum, and negative positions are kept for monitors left of the primary. Saving happens on
 window close.
+
+## D53 — S1 lighting and sky numbers
+
+**2026-12-29.** Technical call for S1 (D15, D19, D42). The sky is a `ProceduralSkyMaterial` with
+top `#3873d9`, horizon `#add6fa` and a blue lower hemisphere (`#6b9ee6` to `#add6fa`); the sun is
+warm white at peak energy 1.4 with shadows on and max distance 60, the moon cool blue at 0.55. Ambient
+is a colour source `(0.72, 0.78, 0.9)` at 0.65 by day and 0.25 at night, with sky brightness 1.0 and
+0.18. The clock starts at 150 s, mid-morning. All of these are exports on the scene's DayNight node so
+they can be retuned in the scene file without touching a script.

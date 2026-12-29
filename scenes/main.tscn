@@ -8,7 +8,7 @@
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
 sky_top_color = Color(0.22, 0.45, 0.85, 1)
 sky_horizon_color = Color(0.68, 0.84, 0.98, 1)
-ground_bottom_color = Color(0.2, 0.28, 0.2, 1)
+ground_bottom_color = Color(0.42, 0.62, 0.9, 1)
 ground_horizon_color = Color(0.68, 0.84, 0.98, 1)
 sun_angle_max = 12.0
 sun_curve = 0.15
@@ -19,8 +19,9 @@ sky_material = SubResource("ProceduralSkyMaterial_sky")
 [sub_resource type="Environment" id="Environment_main"]
 background_mode = 2
 sky = SubResource("Sky_main")
-ambient_light_source = 3
-ambient_light_energy = 1.0
+ambient_light_source = 2
+ambient_light_color = Color(0.72, 0.78, 0.9, 1)
+ambient_light_energy = 0.65
 background_energy_multiplier = 1.0
 
 [node name="Main" type="Node3D"]
@@ -46,11 +47,11 @@ moon = NodePath("../Moon")
 world_environment = NodePath("../World")
 start_time = 150.0
 sun_peak_energy = 1.4
-moon_peak_energy = 0.2
-day_ambient_energy = 1.0
-night_ambient_energy = 0.1
+moon_peak_energy = 0.55
+day_ambient_energy = 0.65
+night_ambient_energy = 0.25
 day_sky_energy = 1.0
-night_sky_energy = 0.05
+night_sky_energy = 0.18
 
 [node name="GrassBlock" parent="." instance=ExtResource("2_block")]
 
