@@ -315,3 +315,10 @@ If that is water, the player starts in or on the water.
 ArrayMesh with three surfaces — top, four upright sides sharing one texture, bottom — and one tile
 per face with nearest filtering (D7). The builder (`BlockMesh.build`) is pure data, so a headless test
 inspects faces, winding and UVs without a window.
+
+## D49 — The clock starts at sunrise, with a 10:7 day and night split
+
+**2026-12-29.** Technical call for S1 (D31). `DayCycle` holds time in seconds; zero is sunrise, day
+runs 0–600 and night 600–1020, and the sun travels a full circle across the cycle with a slight
+south tilt so no face is edge-on at noon. Direct daylight and moonlight ramp over the sun's elevation
+with `smoothstep`, and callers advance time themselves — nothing reads the wall clock.
