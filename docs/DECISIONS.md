@@ -354,3 +354,9 @@ warm white at peak energy 1.4 with shadows on and max distance 60, the moon cool
 is a colour source `(0.72, 0.78, 0.9)` at 0.65 by day and 0.25 at night, with sky brightness 1.0 and
 0.18. The clock starts at 150 s, mid-morning. All of these are exports on the scene's DayNight node so
 they can be retuned in the scene file without touching a script.
+
+## D54 — S1 was accepted as-is and merged
+
+**2026-12-29.** Autumn's verdict on the S1 look: "once we are done here.... lets merge in and write a
+handoff for next session. we are done coding for today." S1 ships exactly as captured in
+`docs/CAPTURES.md`; the ladder moves to S2.

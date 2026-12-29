@@ -18,3 +18,5 @@ boots the real main scene with no errors.
 | `s1-third-person.png` | Third-person camera behind the box body standing on the block at spawn: skin-toned head, blue shirt, dark trousers, a soft shadow at the feet on the grass top. Pale horizon band between blue sky and blue lower hemisphere. |
 | `s1-sun.png` | Low first-person view looking up at the block with the sun disc over it: warm bright daylight, saturated grass green, readable dirt sides. |
 | `s1-night.png` | The same view at midnight: dark blue sky, no sun, the block still readable under moon and night ambient light. |
+
+**Verdict (2026-12-29, D54):** accepted as-is — "once we are done here.... lets merge in and write a handoff for next session. we are done coding for today."

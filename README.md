@@ -36,4 +36,4 @@ and MCP server.
 | `.agents/skills/gda/` | The gda CLI skill, copied from Rig: how an agent drives Godot headless and live |
 
 Start with [`PLAN.md`](PLAN.md), then [`docs/STANDARDS.md`](docs/STANDARDS.md),
-[`docs/TESTING.md`](docs/TESTING.md) and [`docs/CI.md`](docs/CI.md).
+[`docs/TESTING.md`](docs/TESTING.md), [`docs/CI.md`](docs/CI.md) and [`docs/CAPTURES.md`](docs/CAPTURES.md).

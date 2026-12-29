@@ -60,8 +60,8 @@ verdict.
 | Slice | What it proves | State |
 |---|---|---|
 | S0 Skeleton and rules | Repo, docs, rules, a Godot project that boots headless, and a green `make check` | **done** |
-| S1 One textured block | Classic earth tiles from text grids in a lit 3D scene with a moving sun; first person with a third-person toggle and a fly switch; first contact with the texture pipeline, camera and light (D7, D10, D14, D15, D17, D19) | captured, awaiting verdict |
-| S2 One chunk | Chunk data and meshing with hidden faces culled; one chunk you can stand on; headless tests over known data | planned |
+| S1 One textured block | Classic earth tiles from text grids in a lit 3D scene with a moving sun; first person with a third-person toggle and a fly switch; first contact with the texture pipeline, camera and light (D7, D10, D14, D15, D17, D19) | **done** |
+| S2 One chunk | Chunk data and meshing with hidden faces culled; one chunk you can stand on; headless tests over known data | next |
 | S3 A world that connects | Seeded generation over several chunks around the player, clean seams, break/place by voxel raycast; fixed seeds as contained test worlds | planned |
 | S4 Put it away | Save and load a world: world to bytes and back, round-trip headless test | planned |
 | S5 Streaming | Load and unload chunks around the player; a fixed arena as the test world | planned |
@@ -105,5 +105,6 @@ Technical calls (chunk dimensions, save format, block size) are made in code and
 | Slice | State |
 |---|---|
 | S0 Skeleton and rules | done — `make check` green, boot test 5/5 |
-| S1 One textured block | captured, awaiting verdict — `make check` green, four shots in `docs/CAPTURES.md` |
-| S2–S8 | planned, order open |
+| S1 One textured block | done — `make check` green, four shots in `docs/CAPTURES.md`, Autumn's verdict in D54 |
+| S2 One chunk | next |
+| S3–S8 | planned, order open |
