@@ -245,3 +245,37 @@ option stands.
 
 **2026-12-29.** Autumn's call. Textured hotbar slots, a row of hearts and hunger bites above it, and a
 pixel crosshair, drawn in Strata's palette rather than borrowed from anywhere.
+
+## D38 — Biomes are data records from the start
+
+**2026-12-29.** Autumn's call. Each biome is a record — blocks, height shape, features/trees, colours,
+weather — and the generator picks between records by climate noise. Ship a small set, add more by
+data plus an optional script. The starting set is settled in D44.
+
+## D39 — Weather is per biome
+
+**2026-12-29.** Autumn's call. Rain in forest and plains, snow in cold biomes, clear in desert,
+thunder everywhere but desert. Weather follows the biome record, so a new biome declares its own.
+
+## D40 — View distance defaults to 8 chunks and is configurable
+
+**2026-12-29.** Autumn's call. Eight chunk radius (~128 blocks) by default, fading into fog; a setting
+in the options so it can move. D41 registers a far-out wish on top of it.
+
+## D41 — A Distant Horizons-style LOD far terrain is a far-out wish
+
+**2026-12-29.** Autumn's note: she would love something like Minecraft's Distant Horizons mod
+(low-detail LOD terrain drawn far past the loaded chunks). Recorded as a later rung, not built now.
+What it asks of the design today: chunk and terrain data stay independent of the rendered chunk mesh,
+so a second coarse mesh can be generated from the same data later.
+
+## D42 — S1 puts one grass block in the sky
+
+**2026-12-29.** Autumn's call. The first slice shows a single grass block floating against blue sky
+with the moving sun, so the tile pipeline, the cube, the light and the cycle are all tested on one
+object before any chunk exists.
+
+## D43 — The window remembers its size
+
+**2026-12-29.** Autumn's call. First run opens 1280×720 windowed, resizable and centred; the size and
+position are saved in `user://settings` and restored on the next run.
