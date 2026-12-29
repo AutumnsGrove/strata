@@ -1,7 +1,9 @@
 # Workflow
 
-- **Commit often, very often**, including while planning. One commit, one idea; commit before stopping,
-  the tree clean.
+`RULES.md` is the standing rules and wins over this file.
+
+- **Commit often, very often**, including while planning (`RULES.md` rule 1). One commit, one idea;
+  commit before stopping, the tree clean.
 - One branch per piece, cut from `main`, one pull request. She merges in the UI.
 - Test first: watch it fail for the right reason, then the least code. Every boundary gets happy, bad
   and sad routes where it has one.

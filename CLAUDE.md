@@ -7,7 +7,8 @@ wins over `AGENTS.md` if they disagree.
 
 ## Start here, in this order
 
-`PLAN.md`, then `docs/STANDARDS.md`, `docs/TESTING.md`, `docs/CI.md`.
+`RULES.md` (it wins over everything here), then `PLAN.md`, then `docs/STANDARDS.md`, `docs/TESTING.md`,
+`docs/CI.md`.
 
 ## Hard constraints
 
@@ -25,8 +26,8 @@ wins over `AGENTS.md` if they disagree.
 - Public repo: synthetic content only, and no real hostnames, logins or secrets.
 - Autumn is she/her, in docs, commits, comments and summaries.
 - Commit as `Autumn Brown <autumn@grove.place>`.
-- **Commit often, very often**, including while planning. One commit, one idea; never squash or
-  rewrite planning history.
+- **Commit often, very often**, including while planning — `RULES.md` rule 1. One commit, one idea;
+  never squash or rewrite planning history.
 
 ## Commands
 
