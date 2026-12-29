@@ -1,0 +1,12 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/grass_block.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://textures/baked/grass_top.png" id="2_top"]
+[ext_resource type="Texture2D" path="res://textures/baked/grass_side.png" id="3_side"]
+[ext_resource type="Texture2D" path="res://textures/baked/dirt.png" id="4_bottom"]
+
+[node name="GrassBlock" type="MeshInstance3D"]
+script = ExtResource("1_script")
+top_texture = ExtResource("2_top")
+side_texture = ExtResource("3_side")
+bottom_texture = ExtResource("4_bottom")
