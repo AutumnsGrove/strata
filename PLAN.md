@@ -69,25 +69,32 @@ verdict.
 | S7 Dimensions | Two or more dimensions linked by portals, each with its own generator and rules (D9); shape in D12 | open |
 | S8 Survival pass | The survival layer over the creative base: mobs, hunger, health, crafting, mechanics (D8). Its slices are open | open |
 
-Settled by the Q&A on 2026-12-29: native-resolution 3D with 16×16 textures (D7), creative first then
-full survival (D8), seamless chunks first and dimensions later (D9), text-grid textures (D10), an open
-seeded world (D11), two dimensions joined by portals first (D12), all five survival groups eventually
-(D13), classic earth blocks first (D14), bright classic daylight (D15), and a dedicated server far out
-hosted like Outpost (D16).
+Settled by the Q&A on 2026-12-29:
+
+- D7 native-resolution 3D, 16×16 textures, nearest filtering
+- D8 creative first, then full survival
+- D9 seamless chunks first, dimensions later; D12 two dimensions joined by portals first
+- D10 textures authored as text grids and baked to PNG
+- D11 open seeded world
+- D13 survival wishlist: mobs, hunger & health, crafting & tools, world mechanics, day/night & weather
+- D14 classic earth blocks first
+- D15 bright classic daylight
+- D16 dedicated server far out, hosted like Outpost; D20 it is Godot headless
+- D17 first person with a third-person toggle
+- D18 rolling hills & caves default, cliffs & floating islands as an option
+- D19 day/night cycle early
+- D21 water flow is the first neighbour system (S6)
 
 ## Deliberately open
 
-These are Autumn's calls, not the agent's:
+These are Autumn's calls, not the agent's — mostly for later slices:
 
-- **Terrain style** for the seeded world: rolling hills and caves, dramatic cliffs and floating
-  islands, or flat and sculpted by hand.
-- **The view:** first person on foot with a fly toggle, or a third-person option too.
-- **When day/night arrives:** fixed bright day through creative, or a sun cycle early.
-- **The dedicated server's shape** (D16, far out): Godot headless sharing the GDScript simulation,
-  or a separate service speaking to a Godot client.
 - **Survival's first slice** after creative is done, and the order of the five groups in D13.
-- **The first world mechanic** for S6: water, falling blocks, signals/machines or farming.
+- **The dark dimension's theme** (D12): what it looks like, what blocks and hazards live there.
 - **The ladder itself** (D5): the rungs above are proposed; reorder or cut them freely.
+
+Technical calls (chunk dimensions, save format, block size) are made in code and recorded in
+`docs/DECISIONS.md` when the slice that needs them is built.
 
 ## Status
 

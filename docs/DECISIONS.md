@@ -123,3 +123,34 @@ dedicated server with a networking client, hosted the way Outpost does it — re
 keep the world saved off-box, tear the server down when nobody is playing. Nothing netcode-shaped is
 built now. The preparation that costs nothing is D6: world data stays pure and seeded so a headless
 world can run without a window.
+
+## D17 — First person by default, with a third-person toggle
+
+**2026-12-29.** Autumn's call. The game opens first person on foot, mouse look, with a fly toggle in
+creative. A key (V, as in Rig) toggles a third-person camera behind the body. Both views exist from S1.
+
+## D18 — Rolling hills and caves, with the dramatic terrain as an option
+
+**2026-12-29.** Autumn's call, with her note "options for both 1 and 2". The default generator is
+rolling hills, caves, lakes and scattered trees. Cliffs and floating islands exist as a second terrain
+option chosen when a world is made — terrain style is a setting on the world, not two code paths that
+fight.
+
+## D19 — Day/night starts early
+
+**2026-12-29.** Autumn's call. A moving sun and sky from the creative build onward, so light and
+shadow matter while building. Time-of-day control can join later; the cycle itself is not deferred to
+survival.
+
+## D20 — The dedicated server is Godot, headless
+
+**2026-12-29.** Autumn's call for the far-out server in D16: the same Godot project runs headless on
+the rented box and clients connect to it (ENet or WebSocket). One GDScript world simulation, not a
+second implementation in Go or Rust. It stays far out; only the pure world data of D6 is built for it
+now.
+
+## D21 — The first neighbour system is water
+
+**2026-12-29.** Autumn's call. The first system that proves blocks affect their neighbours is water
+flow: sources, levels, falling and spreading. S6 is scoped by this; falling blocks, signals, machines
+and farming follow as later rungs.
