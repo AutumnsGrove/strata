@@ -6,6 +6,7 @@ extends SceneTree
 ## Run: godot --headless --path . --script res://tests/main_scene_test.gd
 
 const SCENE := "res://scenes/main.tscn"
+const TEMP_SETTINGS := "user://main_scene_test_settings.tmp"
 
 var _passed := 0
 var _failed := 0
@@ -21,7 +22,9 @@ func _run() -> void:
 	if packed == null:
 		_finish()
 		return
+	_remove(TEMP_SETTINGS)
 	var main := packed.instantiate() as Node3D
+	main.set("settings_path", TEMP_SETTINGS)
 	root.add_child(main)
 	await process_frame
 	await physics_frame
@@ -74,9 +77,25 @@ func _run() -> void:
 		var camera := player.get_node_or_null("CameraPivot/SpringArm/Camera") as Camera3D
 		_check("the player camera is current", camera != null and camera.current)
 
+	# Saving the window geometry on close round-trips through the injected settings path.
+	main.call("save_window_settings")
+	var saved := WindowSettings.load_from(TEMP_SETTINGS)
+	var window := main.get_window()
+	_check("saving window settings writes the current size",
+		saved["size"] == Vector2i(maxi(window.size.x, WindowSettings.MIN_SIZE.x),
+			maxi(window.size.y, WindowSettings.MIN_SIZE.y)),
+		"saved %s, window %s" % [saved["size"], window.size])
+	_check("saving window settings records a position", saved["has_position"])
+	_remove(TEMP_SETTINGS)
+
 	main.queue_free()
 	await process_frame
 	_finish()
+
+
+func _remove(path: String) -> void:
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 
 func _finish() -> void:
