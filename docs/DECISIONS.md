@@ -60,3 +60,34 @@ rungs and their order are Autumn's to change.
 with no node or tree dependency, and generation takes its seed from the caller. Nodes render what they
 produce. This is what makes a chunk — or a fixed arena — a contained environment that tests and demos
 can construct without a window.
+
+## D7 — The look is native-resolution 3D
+
+**2026-12-29.** Autumn's call from the first Q&A. The world renders at native window resolution with
+16×16 pixel textures and nearest filtering — the classic crisp-voxel read, not a low-resolution
+integer-scaled canvas. A viewport resolution or pixel scale can be revisited if the look wants it.
+
+## D8 — Creative first, survival after
+
+**2026-12-29.** Autumn's call. Phase one is a creative sandbox: walk and fly toggle, instant break and
+place, unlimited blocks. Survival comes after and is meant to be fully featured — mobs, hunger, and
+lots of mechanics (her words). Nothing in the creative build may assume survival is absent forever:
+world data stays separate from the body and its verbs.
+
+## D9 — Connectivity means seamless chunks first, dimensions later
+
+**2026-12-29.** Autumn's call. The first meaning of "connected world" is clean chunks: they join with
+no holes and no doubled faces, and you cross boundaries without noticing. Her addition: the world has
+**different dimensions**. They come after the terrain connects; D12 covers their shape.
+
+## D10 — Textures are authored as text grids and baked to PNG
+
+**2026-12-29.** Autumn's call. Each block texture is a readable text grid committed in the repo and
+baked to a PNG by a small tool, so an agent or a person can review the tile in a diff and redraw it
+without an image editor. It is the same reviewable-pixel method the Rig sandboxes used.
+
+## D11 — The world is an open seeded world
+
+**2026-12-29.** Autumn's call. Chunks generate around the player from a seed and the world can be
+roamed and extended. Fixed test worlds (a single chunk, a small arena) are still built in code and in
+`tests/` fixtures as contained environments — that is the testing method, not the product world.

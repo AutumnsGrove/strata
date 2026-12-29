@@ -62,23 +62,28 @@ verdict.
 | S0 Skeleton and rules | Repo, docs, rules, a Godot project that boots headless, and a green `make check` | **done** |
 | S1 One textured block | A textured block in a lit 3D scene and a camera you can look around; first contact with the texture pipeline and the look | next |
 | S2 One chunk | Chunk data and meshing with hidden faces culled; one chunk you can stand on; headless tests over known data | planned |
-| S3 A world that connects | Seed-driven generation over several chunks, clean seams, break/place by voxel raycast; fixed seeds as contained test worlds | planned |
+| S3 A world that connects | Seeded generation over several chunks around the player, clean seams, break/place by voxel raycast; fixed seeds as contained test worlds | planned |
 | S4 Put it away | Save and load a world: world to bytes and back, round-trip headless test | planned |
 | S5 Streaming | Load and unload chunks around the player; a fixed arena as the test world | planned |
-| S6 One connected system | Extensibility proof: one system that spans blocks. Pick one with Autumn: water, gravity blocks, a signal, a simple machine or a creature | open |
+| S6 One connected system | Extensibility proof: one system that spans blocks (water, gravity, a signal, a machine or a creature) | open |
+| S7 Dimensions | Two or more dimensions linked by portals, each with its own generator and rules (D9); shape in D12 | open |
+| S8 Survival pass | The survival layer over the creative base: mobs, hunger, health, crafting, mechanics (D8). Its slices are open | open |
+
+Settled by the first Q&A on 2026-12-29: native-resolution 3D with 16×16 textures (D7), creative first
+then full survival (D8), seamless chunks first and dimensions later (D9), text-grid textures (D10), an
+open seeded world (D11).
 
 ## Deliberately open
 
 These are Autumn's calls, not the agent's:
 
-- **What "connected world" means first:** clean chunk seams, or blocks that affect their neighbours
-  (water, signals, gravity)? S3 only needs the first meaning; S6 waits for the second.
-- **The look:** a 320×180 integer-scaled viewport with pixel textures (the Rig sandbox look), or a
-  higher-resolution 3D window? S1 settles it.
-- **Where textures come from:** generated pixel grids or drawn tiles, and a palette of Strata's own
-  (Rig's palette stays Rig's).
-- **The view:** first person on foot, or a camera orbiting the world? S1 can try whichever shows the
-  look fastest.
+- **The palette and mood** of the world: bright daylight classic, a dusk/earthy mood, or another
+  direction. Rig's palette stays Rig's.
+- **The starting block set:** classic earth (grass, dirt, stone, wood, leaves, sand), or a
+  salvage/industrial set, or both.
+- **Dimensions** (D12): how many, how they link, and how you get between them.
+- **Survival's first slice** after creative is done: mobs, hunger, crafting or world mechanics.
+- **The view:** first person on foot with a fly toggle, or a third-person option too.
 - **The ladder itself** (D5): the rungs above are proposed; reorder or cut them freely.
 
 ## Status
@@ -87,4 +92,4 @@ These are Autumn's calls, not the agent's:
 |---|---|
 | S0 Skeleton and rules | done — `make check` green, boot test 5/5 |
 | S1 One textured block | next |
-| S2–S6 | planned, order open |
+| S2–S8 | planned, order open |
