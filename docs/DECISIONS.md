@@ -181,3 +181,31 @@ you respawn at the world spawn. A per-world keep-inventory option exists for gen
 
 **2026-12-29.** Autumn's call. The other half of D12 is a ruined place: broken structures, metal and
 brick, old machines, quiet and wrong. It has no natural daylight.
+
+## D27 — Portals are built frames that are lit
+
+**2026-12-29.** Autumn's call. You build a frame from a set block (dark brick or metal), ignite or
+activate the inside, step in, and arrive at the same x/z in the other dimension. The frame can be any
+size above a minimum; the dark dimension's ruin structures can also contain one.
+
+## D28 — Worlds are picked and made on a world list screen
+
+**2026-12-29.** Autumn's call. A world list screen creates a world (name, seed, terrain style, mode,
+keep inventory), loads or deletes one. Autosave and save on quit. One world folder under `user://worlds/`
+per world.
+
+## D29 — Creative block picking is a hotbar plus a palette
+
+**2026-12-29.** Autumn's call. Nine hotbar slots (keys 1–9, mouse wheel cycles) and E opens a searchable
+block palette to assign a block to the current slot. Classic and quick.
+
+## D30 — Sound effects and music arrive early; music is written as code
+
+**2026-12-29.** Autumn's call. Positional break/place/step/hit/splash effects and music both arrive
+early, not as late polish. The music is written in a music-as-code language and rendered for the game
+— which language is a follow-up answer (see D32).
+
+## D31 — The day/night cycle is the classic length
+
+**2026-12-29.** Autumn's call. About 10 minutes of day and 7 minutes of night, roughly a 17-minute full
+cycle.
