@@ -60,13 +60,13 @@ verdict.
 | Slice | What it proves | State |
 |---|---|---|
 | S0 Skeleton and rules | Repo, docs, rules, a Godot project that boots headless, and a green `make check` | **done** |
-| S1 One textured block | A textured block in a lit 3D scene and a camera you can look around; first contact with the texture pipeline and the look | next |
+| S1 One textured block | Classic earth tiles from text grids in a lit 3D scene with a moving sun; first person with a third-person toggle and a fly switch; first contact with the texture pipeline, camera and light (D7, D10, D14, D15, D17, D19) | next |
 | S2 One chunk | Chunk data and meshing with hidden faces culled; one chunk you can stand on; headless tests over known data | planned |
 | S3 A world that connects | Seeded generation over several chunks around the player, clean seams, break/place by voxel raycast; fixed seeds as contained test worlds | planned |
 | S4 Put it away | Save and load a world: world to bytes and back, round-trip headless test | planned |
 | S5 Streaming | Load and unload chunks around the player; a fixed arena as the test world | planned |
-| S6 One connected system | Extensibility proof: one system that spans blocks (water, gravity, a signal, a machine or a creature) | open |
-| S7 Dimensions | Two or more dimensions linked by portals, each with its own generator and rules (D9); shape in D12 | open |
+| S6 One connected system | Extensibility proof: water flow — sources, levels, falling and spreading, touching neighbouring blocks (D21) | open |
+| S7 Dimensions | The overworld and one dark dimension joined by portals linking matching coordinates; more as data later (D12) | open |
 | S8 Survival pass | The survival layer over the creative base: mobs, hunger, health, crafting, mechanics (D8). Its slices are open | open |
 
 Settled by the Q&A on 2026-12-29:
