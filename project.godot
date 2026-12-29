@@ -1,0 +1,16 @@
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
+config_version=5
+
+[application]
+
+config/name="Strata"
+config/description="A voxel world in Godot, built to learn game-making on ground allowed to break."
+run/main_scene="res://scenes/main.tscn"
+config/features=PackedStringArray("4.7")

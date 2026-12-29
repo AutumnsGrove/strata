@@ -1,0 +1,22 @@
+# Godot 4 engine cache and generated data, never committed
+.godot/
+*.translation
+
+# Builds, exports and local captures, never committed
+build/
+exports/
+screenshots/
+logs/
+*.log
+
+# OS + editor
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/
+
+# Secrets, never committed
+.env
+.env.*
+!.env.example
