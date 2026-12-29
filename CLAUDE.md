@@ -38,6 +38,7 @@ make validate       # gda static validate + preflight of the main scene (local t
 make check          # test + guard: what the hook, CI and a push require
 make check-fast     # alias of check, what .githooks/pre-commit runs
 make gitleaks       # local secret scan
+make textures       # bake textures/blocks/*.txt to PNG (checked by make guard)
 godot -e --path .   # open the editor
 ```
 

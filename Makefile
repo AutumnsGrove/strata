@@ -3,7 +3,7 @@ GODOT ?= godot
 GDA ?= gda
 MAIN_SCENE := res://scenes/main.tscn
 
-.PHONY: check check-fast test validate guard run gitleaks
+.PHONY: check check-fast test validate guard run gitleaks textures
 
 check: test guard ## everything CI requires
 check-fast: check ## the pre-commit hook alias
@@ -16,6 +16,9 @@ validate:
 
 guard:
 	bash scripts/guard.sh
+
+textures:
+	python3 tools/bake_textures.py
 
 run:
 	$(GODOT) --path .

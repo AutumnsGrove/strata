@@ -1,0 +1,8 @@
+# Strata block texture palette.
+# Each line: <char> <#rrggbb> <name>. Blank lines and lines starting with # are ignored.
+g #5fa63c grass
+G #4d8a31 grass_shade
+h #6fb94a grass_light
+d #8a5a3c dirt
+D #744a30 dirt_shade
+e #9c6a48 dirt_light
