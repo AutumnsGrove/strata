@@ -69,21 +69,24 @@ verdict.
 | S7 Dimensions | Two or more dimensions linked by portals, each with its own generator and rules (D9); shape in D12 | open |
 | S8 Survival pass | The survival layer over the creative base: mobs, hunger, health, crafting, mechanics (D8). Its slices are open | open |
 
-Settled by the first Q&A on 2026-12-29: native-resolution 3D with 16×16 textures (D7), creative first
-then full survival (D8), seamless chunks first and dimensions later (D9), text-grid textures (D10), an
-open seeded world (D11).
+Settled by the Q&A on 2026-12-29: native-resolution 3D with 16×16 textures (D7), creative first then
+full survival (D8), seamless chunks first and dimensions later (D9), text-grid textures (D10), an open
+seeded world (D11), two dimensions joined by portals first (D12), all five survival groups eventually
+(D13), classic earth blocks first (D14), bright classic daylight (D15), and a dedicated server far out
+hosted like Outpost (D16).
 
 ## Deliberately open
 
 These are Autumn's calls, not the agent's:
 
-- **The palette and mood** of the world: bright daylight classic, a dusk/earthy mood, or another
-  direction. Rig's palette stays Rig's.
-- **The starting block set:** classic earth (grass, dirt, stone, wood, leaves, sand), or a
-  salvage/industrial set, or both.
-- **Dimensions** (D12): how many, how they link, and how you get between them.
-- **Survival's first slice** after creative is done: mobs, hunger, crafting or world mechanics.
+- **Terrain style** for the seeded world: rolling hills and caves, dramatic cliffs and floating
+  islands, or flat and sculpted by hand.
 - **The view:** first person on foot with a fly toggle, or a third-person option too.
+- **When day/night arrives:** fixed bright day through creative, or a sun cycle early.
+- **The dedicated server's shape** (D16, far out): Godot headless sharing the GDScript simulation,
+  or a separate service speaking to a Godot client.
+- **Survival's first slice** after creative is done, and the order of the five groups in D13.
+- **The first world mechanic** for S6: water, falling blocks, signals/machines or farming.
 - **The ladder itself** (D5): the rungs above are proposed; reorder or cut them freely.
 
 ## Status

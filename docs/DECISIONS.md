@@ -91,3 +91,35 @@ without an image editor. It is the same reviewable-pixel method the Rig sandboxe
 **2026-12-29.** Autumn's call. Chunks generate around the player from a seed and the world can be
 roamed and extended. Fixed test worlds (a single chunk, a small arena) are still built in code and in
 `tests/` fixtures as contained environments — that is the testing method, not the product world.
+
+## D12 — Two portals first, more dimensions as data later
+
+**2026-12-29.** Autumn's call. The first two dimensions are the overworld and one dark, hazardous
+dimension, joined by a portal structure that links matching coordinates. A dimension table grows later:
+adding a dimension is a data record plus a generator, not a new engine.
+
+## D13 — The survival wishlist is all five groups
+
+**2026-12-29.** Autumn picked every group as eventual survival scope: mobs, hunger and health,
+crafting and tools, world mechanics (water flow, falling blocks, farming, signals/machines), and
+day/night, light and weather. The order they arrive in is a later decision, slice by slice; "lots and
+lots of mechanics" is the point.
+
+## D14 — Classic earth blocks first
+
+**2026-12-29.** Autumn's call. The first block set is the classic terrain set: grass, dirt, stone,
+cobble, sand, wood, leaves and water. Salvage/industrial blocks are not in the first table; they can
+join when a slice wants them.
+
+## D15 — Bright classic daylight
+
+**2026-12-29.** Autumn's call. The world's first mood is bright classic daylight: saturated grass
+green, blue sky, warm sun, soft shadows. Dusk, weather and darker moods belong to their own slices.
+
+## D16 — Multiplayer is a dedicated server, far out, hosted like Outpost
+
+**2026-12-29.** Autumn's answer, with her note that it comes far out: Strata will eventually have a
+dedicated server with a networking client, hosted the way Outpost does it — rent a server per session,
+keep the world saved off-box, tear the server down when nobody is playing. Nothing netcode-shaped is
+built now. The preparation that costs nothing is D6: world data stays pure and seeded so a headless
+world can run without a window.
