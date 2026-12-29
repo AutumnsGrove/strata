@@ -337,3 +337,11 @@ filtering. The body is hidden in first person and shown in third.
 InputMap actions: WASD move, mouse look, Space jump/ascend, Shift descend, F toggles fly, V toggles
 first/third person, Escape releases the mouse and a click recaptures it. On foot gravity and jump
 apply; in fly mode movement is camera-relative and ignores gravity.
+
+## D52 — Window settings are a ConfigFile at user://settings
+
+**2026-12-29.** Technical call for S1 (D43). `user://settings` is a `ConfigFile` with a `[window]`
+section holding `size` and `position` as `Vector2i`. A missing, corrupt or wrong-typed file falls back
+to 1280×720 with no saved position and the caller centres the window; saved sizes below 640×360 clamp
+to that minimum, and negative positions are kept for monitors left of the primary. Saving happens on
+window close.
