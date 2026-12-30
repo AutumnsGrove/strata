@@ -79,8 +79,9 @@ clean, warm-up 60 frames in 0.98 s (61 fps). The capture log printed `reloaded 6
 |---|---|
 | `s4-new-world.png` | The world list at launch: "Strata — worlds" title, the empty list message "No worlds yet — create one on the right.", and the New world form filled in — Name "Strata Demo", Seed 2, Terrain Rolling hills, Mode Creative, Keep inventory unchecked, Create world. |
 | `s4-spawn.png` | The created world at spawn, facing the lake, with the hotbar and the held grass block in the corner — the same seed 2 world as S3, now loaded from its folder. |
-| `s4-edits.png` | Edits in the world: a cobble-and-wood stack with a sand block beside spawn and a hole broken into the hillside; cobble selected and shown in hand. |
+| `s4-edits.png` | Edits in the world: a cobble-and-wood stack with a sand block beside spawn and a hole broken into the hillside; cobble selected and shown in hand. Re-captured after the cobblestone redraw (D94): the stack and the held block show irregular grey stones with dark mortar gaps instead of the old brick pattern. |
 | `s4-world-list.png` | The list after saving: two rows, "Quarry — seed 7, creative" and "Strata Demo — seed 2, creative", each with Load and Delete, and the form cleared for the next world. |
 | `s4-reloaded.png` | "Strata Demo" loaded back from the list: the cobble stack, wood and the broken hole are still there, replayed from the six edits in `edits.bin` (and the player back at spawn with the default hotbar). |
 
-**Verdict:** awaiting Autumn.
+**Verdict (2026-12-30, D93):** "these look really good!" — accepted, with the cobblestone
+redrawn after Rig's MAI stone reference (D94) and re-captured.
