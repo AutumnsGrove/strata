@@ -717,3 +717,14 @@ edits always produce the same bytes. Decoding is strict — short input, bad mag
 a length that disagrees with the count, a y outside the world or an unknown block id all return
 `{"ok": false, "error": ...}` instead of a half-loaded save. File access lives in `WorldStore`,
 not here.
+
+## D90 — Worlds live in one folder each under the worlds directory
+
+**2026-12-30.** Technical call for S4 (D28, D87). `WorldStore` owns the folders, by default under
+`user://worlds/`: one directory per world named from a lowercase hyphenated slug of its name
+(collisions get `-2`, `-3`; a name with no letters or digits becomes `world`). `world.json` holds
+`version` (1), `name`, `seed`, `terrain`, `mode` and `keep_inventory`; `edits.bin` holds the
+`WorldSave` bytes. Ids are restricted to `[a-z0-9_-]` so nothing can escape the root, a missing
+`edits.bin` means "no edits yet", a corrupt `edits.bin` is refused with its error, and a broken
+world folder is skipped by the list rather than breaking it. Tests point the store at a temporary
+folder.
