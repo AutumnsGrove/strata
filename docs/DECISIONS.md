@@ -491,3 +491,11 @@ placed by a hash per 5×5 cell (55% of cells) on dry grass only, 4–6 wood tall
 five-layer leaf canopy; wood wins over a neighbouring tree's leaves so overlapping canopies never
 hide a trunk. `generate_chunk` stamps trees rooted within leaf reach of the chunk, so a fixed seed
 generates byte-identical chunks regardless of order. Caves wait for a later rung (D66).
+
+## D68 — World data caches chunks and edits by world coordinate
+
+**2026-12-30.** Technical call for S3 (D6). `WorldData` wraps a `WorldGen` seed: chunks are
+generated on demand and cached by column position, and `get_block`/`set_block` take world
+coordinates (including negatives, mapping `-1` to local 15 of chunk `-1`). Break/place edits live
+in the cached chunk, so they persist while the chunk is loaded and are lost on unload until S4
+saves them. Out-of-range y reads air and writes are refused without generating a chunk.
