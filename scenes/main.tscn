@@ -1,7 +1,6 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
-[ext_resource type="PackedScene" path="res://scenes/grass_block.tscn" id="2_block"]
 [ext_resource type="PackedScene" path="res://scenes/player.tscn" id="3_player"]
 [ext_resource type="Script" path="res://scripts/day_night.gd" id="4_daynight"]
 
@@ -53,7 +52,4 @@ night_ambient_energy = 0.25
 day_sky_energy = 1.0
 night_sky_energy = 0.18
 
-[node name="GrassBlock" parent="." instance=ExtResource("2_block")]
-
 [node name="Player" parent="." instance=ExtResource("3_player")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)

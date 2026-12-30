@@ -411,3 +411,11 @@ one `MeshInstance3D` per non-empty section from `ChunkMesher` with nearest-filte
 loaded from the baked tiles, and puts one `StaticBody3D` on layer 1 (`world`) carrying a trimesh
 collision shape per rendered section. Its neighbour lookup reads across section seams in the same
 column and treats air past the column's x/z edges until S3 passes adjacent chunks.
+
+## D61 — S2's main scene builds the demo chunk and spawns the player on it
+
+**2026-12-29.** Technical call for S2 (D47, D59, D60). `main.gd` builds `DemoChunk.build()` in
+`_ready`, wraps it in a `ChunkView` named `Chunk` at the origin, and puts the player on the surface
+of block (0, 0) — position (0.5, height + 1, 0.5), the centre of that block, the closest thing to
+D47's "x=0, z=0 on the surface" in a 16×16 column. The S1 `grass_block.tscn` scene and its test
+stay as the single-block proof (D48); the main scene no longer instances it.
