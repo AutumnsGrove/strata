@@ -13,7 +13,18 @@ import:
 	@$(GODOT) --headless --quiet --path . --import
 
 test: import
-	@set -e; for t in tests/*_test.gd; do echo "test: $$t"; timeout $(TEST_TIMEOUT) $(GODOT) --headless --path . --script "res://$$t"; done
+	@set -e; for t in tests/*_test.gd; do \
+		echo "test: $$t"; \
+		out="$$(timeout $(TEST_TIMEOUT) $(GODOT) --headless --path . --script "res://$$t" 2>&1)" \
+			|| { printf '%s\n' "$$out"; echo "test: $$t exited non-zero or timed out" >&2; exit 1; }; \
+		printf '%s\n' "$$out"; \
+		if printf '%s\n' "$$out" | grep -q 'SCRIPT ERROR'; then \
+			echo "test: $$t has script errors" >&2; exit 1; \
+		fi; \
+		if ! printf '%s\n' "$$out" | grep -q 'passed, 0 failed'; then \
+			echo "test: $$t did not report a clean pass" >&2; exit 1; \
+		fi; \
+	done
 
 validate:
 	@bash scripts/validate.sh

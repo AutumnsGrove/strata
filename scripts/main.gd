@@ -1,24 +1,31 @@
 extends Node3D
 
-## Strata's root. S3: restores the window's remembered size and position (D43), streams the seeded
-## world around the player (D66, D70), spawns the player on the surface at the origin (D47), wires
-## the hotbar HUD, the held-item preview and break/place interaction (D74, D75, D80) and saves the
-## window geometry on close.
+## Strata's root. S4: restores the window's remembered size and position (D43), opens on the world
+## list (D28, D87, D91), and when a world is chosen streams it around the player (D70), spawns the
+## player on the surface at the origin (D47), wires the hotbar HUD, the held-item preview and
+## break/place interaction (D74, D75, D80), and persists the world's edits on an autosave timer and
+## on quit (D92).
 
 const PRIME_RADIUS := 2
 ## D47 puts the player at the origin; seed 2's lake is to the south-west, so spawn faces it.
 const SPAWN_YAW := 3.0 * PI / 4.0
+const AUTOSAVE_SECONDS := 30.0
 
-## Injected so a test can write somewhere harmless instead of the real user://settings.
+## Injected so a test can write somewhere harmless instead of the real user://settings and worlds.
 @export var settings_path: String = WindowSettings.DEFAULT_PATH
-## The world's seed; 2 gives a dry spawn on grass with hills and lakes in view (D71).
-@export var world_seed: int = 2
+@export var world_store_path: String = WorldStore.DEFAULT_DIR
 
 var booted := false
+var store: WorldStore
+## The active world's metadata (with its `id`), or {} while the world list is showing.
+var meta: Dictionary = {}
 var world: World
 var hud: Hud
 var interaction: WorldInteraction
 var held: HeldItem
+var world_list: WorldList
+var dirty := false
+var autosave_elapsed := 0.0
 
 
 func _ready() -> void:
@@ -26,16 +33,42 @@ func _ready() -> void:
 	var window := get_window()
 	if window != null:
 		WindowSettings.apply_to_window(window, settings_path)
-	build_world()
+	store = WorldStore.new(world_store_path)
+	show_world_list()
 
 
-## Build the streaming world, stand the player on the surface at the origin, and load the ground
-## around them before the first physics frame.
-func build_world() -> void:
+## Close any running world and show the D28 world list. Unsaved edits are saved first (D95).
+func show_world_list() -> void:
+	if world != null and dirty:
+		save_world()
+	_close_world()
+	world_list = WorldList.new()
+	world_list.name = "WorldList"
+	world_list.setup(store)
+	world_list.world_chosen.connect(_on_world_chosen)
+	add_child(world_list)
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _on_world_chosen(chosen: Dictionary) -> void:
+	start_world(chosen)
+
+
+## Load a world's metadata and its saved edits and start playing it.
+func start_world(chosen: Dictionary) -> void:
+	_close_world()
+	meta = chosen
 	world = World.new()
 	world.name = "World"
-	world.setup(world_seed)
+	world.setup(int(meta.get("seed", 0)))
 	add_child(world)
+	var loaded := store.load_edits(str(meta.get("id", "")))
+	if bool(loaded.get("ok", false)):
+		world.data.load_edits(loaded.get("edits", {}))
+	else:
+		push_warning("strata: %s" % str(loaded.get("error", "saved edits could not be loaded")))
+	world.block_changed.connect(_on_block_changed)
 	var player := get_node_or_null("Player") as Player
 	if player != null:
 		player.position = spawn_position()
@@ -65,6 +98,8 @@ func build_world() -> void:
 		player.camera.add_child(held)
 	else:
 		add_child(held)
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 ## D47: the surface at the origin, whatever the seed puts there.
@@ -73,17 +108,61 @@ func spawn_position() -> Vector3:
 	return Vector3(0.5, float(height + 1), 0.5)
 
 
-func _process(_delta: float) -> void:
+## Write the active world's edits to its folder. Returns false when there is nothing to save.
+func save_world() -> bool:
+	if world == null or meta.is_empty():
+		return false
+	var id := str(meta.get("id", ""))
+	if id == "":
+		return false
+	if not store.save_edits(id, world.data.edits):
+		return false
+	dirty = false
+	autosave_elapsed = 0.0
+	return true
+
+
+func _close_world() -> void:
+	if world_list != null:
+		world_list.queue_free()
+		world_list = null
+	if held != null:
+		held.queue_free()
+		held = null
+	if interaction != null:
+		interaction.queue_free()
+		interaction = null
+	if hud != null:
+		hud.queue_free()
+		hud = null
+	if world != null:
+		world.queue_free()
+		world = null
+	meta = {}
+	dirty = false
+	autosave_elapsed = 0.0
+
+
+func _on_block_changed(_x: int, _y: int, _z: int, _id: int) -> void:
+	dirty = true
+
+
+func _process(delta: float) -> void:
 	if world == null:
 		return
 	var player := get_node_or_null("Player") as Node3D
 	if player != null:
 		world.update_around(player.global_position)
+	if dirty:
+		autosave_elapsed += delta
+		if autosave_elapsed >= AUTOSAVE_SECONDS:
+			save_world()
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		save_window_settings()
+		save_world()
 		get_tree().quit()
 
 

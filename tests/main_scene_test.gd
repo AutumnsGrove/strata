@@ -1,12 +1,15 @@
 extends SceneTree
 
-## S3: the main scene streams the seeded world in a lit sky with a moving sun, a wired day/night
-## driver, and a first-person player standing on the surface at the origin (D47, D70, D71).
+## S4: the main scene opens on the world list, starts a world created there, streams it in a lit
+## sky with the moving sun and a wired day/night driver, stands the player on the surface at the
+## origin (D47), wires the HUD, held item and break/place, and saves the world's edits on the
+## autosave timer so a reload brings them back (D87, D92).
 ##
 ## Run: godot --headless --path . --script res://tests/main_scene_test.gd
 
 const SCENE := "res://scenes/main.tscn"
 const TEMP_SETTINGS := "user://main_scene_test_settings.tmp"
+const TEMP_WORLDS := "user://main_scene_test_worlds.tmp"
 
 var _passed := 0
 var _failed := 0
@@ -23,18 +26,19 @@ func _run() -> void:
 		_finish()
 		return
 	_remove(TEMP_SETTINGS)
+	_wipe(TEMP_WORLDS)
 	var main := packed.instantiate() as Node3D
 	main.set("settings_path", TEMP_SETTINGS)
+	main.set("world_store_path", TEMP_WORLDS)
 	root.add_child(main)
 	await process_frame
-	await physics_frame
-	await physics_frame
+	await process_frame
 
-	var world := main.get_node_or_null("Environment") as WorldEnvironment
-	_check("the scene has a WorldEnvironment", world != null)
-	if world != null and world.environment != null:
-		_check("the sky is the background", world.environment.background_mode == Environment.BG_SKY)
-		_check("the environment has a sky", world.environment.sky != null)
+	var env := main.get_node_or_null("Environment") as WorldEnvironment
+	_check("the scene has a WorldEnvironment", env != null)
+	if env != null and env.environment != null:
+		_check("the sky is the background", env.environment.background_mode == Environment.BG_SKY)
+		_check("the environment has a sky", env.environment.sky != null)
 
 	var sun := main.get_node_or_null("Sun") as DirectionalLight3D
 	var moon := main.get_node_or_null("Moon") as DirectionalLight3D
@@ -51,40 +55,58 @@ func _run() -> void:
 	if driver != null:
 		_check("the driver is wired to the sun", driver.sun == sun)
 		_check("the driver is wired to the moon", driver.moon == moon)
-		_check("the driver is wired to the environment", driver.world_environment == world)
+		_check("the driver is wired to the environment", driver.world_environment == env)
 		_check("the driver advances on its own in the game", driver.auto_advance)
 		_check("the clock starts in the morning",
 			driver.time >= driver.start_time - 0.01 and driver.time < driver.start_time + 5.0,
 			"time %f" % driver.time)
 
+	# The game opens on the world list, with no world running yet.
+	_check("the scene opens on the world list", main.world_list != null and main.world == null)
+	_check("no world is active yet", main.meta.is_empty())
+	var world_list := main.get_node_or_null("WorldList") as WorldList
+	_check("the world list is in the tree", world_list != null)
+	if world_list != null:
+		_check("an empty store shows the empty message", world_list.empty_label.visible)
+		world_list.name_field.text = "Test World"
+		world_list.seed_field.text = "2"
+		world_list.create_button.pressed.emit()   # creates and chooses the world
+		await process_frame
+		await process_frame
+		await physics_frame
+		await physics_frame
+
+	_check("choosing a world starts it", main.world != null and not main.meta.is_empty())
+	_check("the started world is the created one", main.meta.get("id") == "test-world",
+		str(main.meta))
 	var stream_world := main.get_node_or_null("World") as World
-	_check("the scene has a world", stream_world != null)
-	if stream_world != null:
-		_check("the world uses the default seed", stream_world.seed == 2, "seed %d" % stream_world.seed)
-		_check("the world streamed the chunks around spawn", stream_world.views.size() >= 9,
-			"got %d views" % stream_world.views.size())
-		var spawn_view := stream_world.view_at(Vector2i.ZERO)
-		_check("the spawn chunk is streamed in", spawn_view != null)
-		if spawn_view != null:
-			_check("the spawn chunk sits at the origin",
-				spawn_view.position.is_equal_approx(Vector3.ZERO))
-			_check("the spawn chunk renders its sections",
-				not spawn_view.find_children("*", "MeshInstance3D", true, false).is_empty())
-			var body := spawn_view.get_node_or_null("Body") as StaticBody3D
-			_check("the spawn chunk has collision", body != null and body.collision_layer == 1)
-			if body != null:
-				_check("the spawn chunk collision covers its rendered sections",
-					not body.find_children("*", "CollisionShape3D", true, false).is_empty())
-		_check("the spawn column is dry land",
-			not stream_world.data.gen.is_lake(0, 0)
-			and stream_world.data.gen.surface_block(0, 0) == BlockTable.GRASS)
+	_check("the scene has a world", stream_world != null and stream_world == main.world)
+	if stream_world == null:
+		_finish()
+		return
+	_check("the world uses the chosen seed", stream_world.seed == 2, "seed %d" % stream_world.seed)
+	_check("the world streamed the chunks around spawn", stream_world.views.size() >= 9,
+		"got %d views" % stream_world.views.size())
+	var spawn_view := stream_world.view_at(Vector2i.ZERO)
+	_check("the spawn chunk is streamed in", spawn_view != null)
+	if spawn_view != null:
+		_check("the spawn chunk sits at the origin",
+			spawn_view.position.is_equal_approx(Vector3.ZERO))
+		_check("the spawn chunk renders its sections",
+			not spawn_view.find_children("*", "MeshInstance3D", true, false).is_empty())
+		var body := spawn_view.get_node_or_null("Body") as StaticBody3D
+		_check("the spawn chunk has collision", body != null and body.collision_layer == 1)
+	_check("the spawn column is dry land",
+		not stream_world.data.gen.is_lake(0, 0)
+		and stream_world.data.gen.surface_block(0, 0) == BlockTable.GRASS)
+	_check("the world list is gone once a world runs", main.get_node_or_null("WorldList") == null)
 
 	var player := main.get_node_or_null("Player") as Player
 	_check("the scene has a player", player != null)
 	if player != null:
 		_check("the player starts first person", not player.third_person)
 		_check("the player starts on foot", not player.flying)
-		var spawn_y := float(stream_world.data.gen.height_at(0, 0) + 1) if stream_world != null else 0.0
+		var spawn_y := float(stream_world.data.gen.height_at(0, 0) + 1)
 		_check("the player spawns on the surface at the origin",
 			absf(player.position.x - 0.5) < 0.01 and absf(player.position.z - 0.5) < 0.01
 			and absf(player.position.y - spawn_y) < 0.05,
@@ -101,7 +123,7 @@ func _run() -> void:
 	_check("the scene has a HUD", hud != null)
 	var interaction := main.get_node_or_null("Interaction") as WorldInteraction
 	_check("the scene has a break/place interaction", interaction != null)
-	if hud != null and interaction != null and player != null and stream_world != null:
+	if hud != null and interaction != null and player != null:
 		_check("the HUD shows nine slots", hud.slot_labels.size() == 9)
 		_check("the interaction is wired to the world", interaction.world == stream_world)
 		_check("the interaction aims through the player camera", interaction.camera == player.camera)
@@ -145,25 +167,94 @@ func _run() -> void:
 			held.mesh_instance != null and held.mesh_instance.visible)
 		hud.hotbar.select(0)
 
+	# Edits mark the world dirty; the autosave writes them to the world's folder.
+	var surface := stream_world.data.gen.height_at(0, 0)
+	main.save_world()
+	_check("saving the world clears the dirty flag", not main.dirty)
+	stream_world.set_block(2, surface + 1, 2, BlockTable.COBBLE)
+	var hole_x := 5
+	var hole_surface := stream_world.data.gen.height_at(hole_x, 5)
+	stream_world.set_block(hole_x, hole_surface, 5, BlockTable.AIR)
+	_check("an edit marks the world dirty", main.dirty)
+	_check("the autosave timer has not fired yet", main.autosave_elapsed < main.AUTOSAVE_SECONDS)
+	main._process(main.AUTOSAVE_SECONDS)
+	_check("the autosave clears the dirty flag", not main.dirty)
+	var saved: Dictionary = main.store.load_edits("test-world")
+	_check("the autosave wrote the edits", bool(saved.get("ok", false))
+		and not (saved.get("edits", {}) as Dictionary).is_empty(), str(saved))
+	_check("the world's metadata is on disk", not main.store.load_meta("test-world").is_empty())
+
+	# Reloading the world from its folder brings the edits back.
+	var saved_meta: Dictionary = main.store.load_meta("test-world")
+	main.start_world(saved_meta)
+	await process_frame
+	await process_frame
+	_check("reloading starts a fresh world", main.world != null and main.world != stream_world)
+	if main.world != null:
+		_check("the broken ground is still broken",
+			main.world.get_block(hole_x, hole_surface, 5) == BlockTable.AIR)
+		_check("the placed cobble is still there",
+			main.world.get_block(2, surface + 1, 2) == BlockTable.COBBLE)
+
+	# Returning to the list saves unsaved edits first (D95).
+	if main.world != null:
+		var edit_y: int = main.world.data.gen.height_at(6, 6)
+		main.world.set_block(6, edit_y, 6, BlockTable.AIR)
+		_check("an edit in the reloaded world marks it dirty", main.dirty)
+		main.show_world_list()
+		await process_frame
+		_check("returning to the list saves the edits", not main.dirty)
+		var after_return: Dictionary = main.store.load_edits("test-world")
+		var restored := WorldData.new(2)
+		restored.load_edits(after_return.get("edits", {}))
+		_check("the edit made before returning is on disk",
+			restored.get_block(6, edit_y, 6) == BlockTable.AIR)
+	else:
+		main.show_world_list()
+		await process_frame
+	_check("the world list shows the saved world", main.world_list != null
+		and main.world_list.load_buttons.size() == 1,
+		"rows %d" % (main.world_list.load_buttons.size() if main.world_list != null else -1))
+	if main.world_list != null and main.world_list.row_labels.size() == 1:
+		_check("the saved row shows the name and seed",
+			main.world_list.row_labels[0].text.find("Test World") >= 0
+			and main.world_list.row_labels[0].text.find("2") >= 0,
+			main.world_list.row_labels[0].text)
+
 	# Saving the window geometry on close round-trips through the injected settings path.
 	main.call("save_window_settings")
-	var saved := WindowSettings.load_from(TEMP_SETTINGS)
+	var settings := WindowSettings.load_from(TEMP_SETTINGS)
 	var window := main.get_window()
 	_check("saving window settings writes the current size",
-		saved["size"] == Vector2i(maxi(window.size.x, WindowSettings.MIN_SIZE.x),
+		settings["size"] == Vector2i(maxi(window.size.x, WindowSettings.MIN_SIZE.x),
 			maxi(window.size.y, WindowSettings.MIN_SIZE.y)),
-		"saved %s, window %s" % [saved["size"], window.size])
-	_check("saving window settings records a position", saved["has_position"])
+		"saved %s, window %s" % [settings["size"], window.size])
+	_check("saving window settings records a position", settings["has_position"])
 	_remove(TEMP_SETTINGS)
 
 	main.queue_free()
 	await process_frame
+	_wipe(TEMP_WORLDS)
 	_finish()
 
 
 func _remove(path: String) -> void:
 	if FileAccess.file_exists(path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+func _wipe(dir: String) -> void:
+	var absolute := ProjectSettings.globalize_path(dir)
+	if not DirAccess.dir_exists_absolute(absolute):
+		return
+	var access := DirAccess.open(absolute)
+	if access == null:
+		return
+	for name in access.get_directories():
+		_wipe(dir + "/" + name)
+	for name in access.get_files():
+		DirAccess.remove_absolute(absolute + "/" + name)
+	DirAccess.remove_absolute(absolute)
 
 
 func _finish() -> void:

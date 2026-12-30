@@ -685,3 +685,108 @@ frame just above the hotbar.
 maybe it needs like 30 degrees to the left" — accepted as "that looks better". Rotation is now
 (0.32, −1.05, 0) at scale 0.31 and camera-local (0.78, −0.58, −1.1), showing the top, front and
 right faces clearly as a 3D block.
+
+## D87 — S4 scope: the full D28 world list, seed plus edits, autosave every 30 s
+
+**2026-12-30.** Autumn's calls for S4:
+
+- **The full D28 world list now.** A world list screen creates a world (name, seed, terrain style,
+  mode, keep inventory), loads one or deletes one; autosave and save on quit; one world folder
+  under `user://worlds/` per world. Options that depend on later rungs — the cliffs & floating
+  islands terrain style and survival mode — are shown disabled as "later" rather than faked;
+  keep inventory is stored in the world record for D25.
+- **A save is the seed plus the edit list.** The save records the seed and every block the player
+  changed; loading regenerates the terrain and replays the edits (D6: terrain stays regenerable).
+- **Autosave runs on quit and every 30 seconds** while playing, and only writes when something
+  changed.
+
+## D88 — Edits live in the world data, not the chunk cache
+
+**2026-12-30.** Technical call for S4 (D6, D87), superseding the "lost on unload" half of D68.
+`WorldData` keeps an edit list: chunk column → {section × 4096 + local index: block id}. Every
+`set_block` compares against what the seed generates — an edit that puts the original block back
+forgets the entry instead of growing the list. Chunks regenerate with their edits replayed, so an
+edit survives an unload, and `load_edits` swaps the list and drops cached chunks.
+
+## D89 — The edit list serialises as a small versioned binary blob
+
+**2026-12-30.** Technical call for S4 (D87). `WorldSave.encode_edits`/`decode_edits` are pure
+functions over an edit list: a 10-byte header (`STRA` magic, u16 version, u32 count) followed by
+13 bytes per edit (world x, y, z as i32 and block id as u8), little-endian, sorted so the same
+edits always produce the same bytes. Decoding is strict — short input, bad magic, wrong version,
+a length that disagrees with the count, a y outside the world or an unknown block id all return
+`{"ok": false, "error": ...}` instead of a half-loaded save. File access lives in `WorldStore`,
+not here.
+
+## D90 — Worlds live in one folder each under the worlds directory
+
+**2026-12-30.** Technical call for S4 (D28, D87). `WorldStore` owns the folders, by default under
+`user://worlds/`: one directory per world named from a lowercase hyphenated slug of its name
+(collisions get `-2`, `-3`; a name with no letters or digits becomes `world`). `world.json` holds
+`version` (1), `name`, `seed`, `terrain`, `mode` and `keep_inventory`; `edits.bin` holds the
+`WorldSave` bytes. Ids are restricted to `[a-z0-9_-]` so nothing can escape the root, a missing
+`edits.bin` means "no edits yet", a corrupt `edits.bin` is refused with its error, and a broken
+world folder is skipped by the list rather than breaking it. Tests point the store at a temporary
+folder.
+
+## D91 — The world list screen is a text UI over WorldStore
+
+**2026-12-30.** Technical call for S4 (D28, D87). `WorldList` is a `CanvasLayer` built in code,
+matching the palette's simple text look: saved worlds on the left as "name — seed N, mode" rows
+with Load and Delete buttons (or "No worlds yet"); on the right a New world form with name,
+seed (blank picks a random one, anything non-numeric is refused), terrain style (Rolling hills;
+"Cliffs & floating islands (later)" disabled, D18), mode (Creative; "Survival (later)" disabled,
+D8), keep inventory (stored for D25), Create, and an inline error line. Loading or creating emits
+`world_chosen(meta)` with the world's metadata including its id; deleting removes the folder and
+refreshes. Simple labels, not the D37 pixel-art HUD.
+
+## D92 — The main scene opens on the world list and saves on a timer and on quit
+
+**2026-12-30.** Technical call for S4 (D28, D87). `main.gd` no longer builds a world in `_ready`:
+it opens on `WorldList` (stored under `world_store_path`, `user://worlds/` by default, injectable
+for tests). Choosing or creating a world calls `start_world(meta)`, which closes the list, builds
+the `World` from the world's seed, loads its saved edits from `edits.bin` into `WorldData` (a
+corrupt file warns and starts from the seed), spawns the player as in D47/D71, and wires the HUD,
+held item and break/place. `World` emits `block_changed` on every edit, marking the world dirty;
+`_process` saves after 30 seconds of accumulated play while dirty and on window close, together
+with the window settings. `save_world()` writes `edits.bin` and clears the dirty flag. Returning
+to the list is `show_world_list()` (a pause menu to reach it in-game waits for the HUD slice).
+
+## D93 — S4 was accepted, with the cobblestone redrawn
+
+**2026-12-30.** Autumn's verdict on S4: "these look really good!" — the world list, saving, autosave
+and reload all accepted. Her one note: the cobblestone tile "sucks butt right now, it's very square
+feeling, feels not like cobble at all", and it should look like the stone reference from Rig's
+Microsoft AI image bakeoff (D94).
+
+## D94 — Cobblestone is redrawn after Rig's MAI stone reference
+
+**2026-12-30.** Autumn's call for the S4 look (D14, D93). The old `cobble.txt` was a regular brick
+pattern; her reference is Rig's `sandbox/s3-look-and-voice/staging/bakeoff/stone--mai-image-2.7.png`
+(Microsoft's MAI image model): irregular stones of mixed size with dark mortar gaps and mottled
+greys. `cobble.txt` is redrawn as 16×16 text-grid pixels from that reference — eight stones laid
+out as a toroidal Voronoi partition (so the tile wraps and adjacent cobble blocks tile on) with
+1-pixel dark mortar between them, each stone lighter at its top-left and darker at its
+bottom-right, a per-stone tone shift and a little speckle. Two palette entries join for the depth:
+`m` (#3f3f3f, cobble_gap) and `q` (#b6b6b6, cobble_highlight). Autumn's verdict on the redraw:
+"thats perfect" / "yeah that looks good".
+
+## D95 — Returning to the list saves first; seeds are stored as strings
+
+**2026-12-30.** Fixes two pi-review findings on PR #4:
+
+- **Returning to the list no longer drops edits.** `show_world_list()` saves the world when it is
+  dirty before closing it, so up to 30 s of edits are not lost on the way back to the list.
+- **Seeds survive JSON exactly.** `world.json` now writes the seed as a string (JSON numbers are
+  floats in Godot and seeds above 2^53 were rounded on load); `load_meta` parses the string with
+  `to_int()`, still reads older numeric seeds, and refuses a non-integer. `world_store_test`
+  round-trips seed 2^53 + 1 and reads a legacy numeric seed; `main_scene_test` checks the
+  save-on-return path.
+
+## D96 — The test gate no longer passes a script that failed to parse
+
+**2026-12-30.** Fixes a gate hole found while fixing D95: Godot exits 0 when a `--script` test
+fails to parse, so `make test` printed the parse error and counted the test as passed. The Makefile
+test loop now captures each test's output and fails on a non-zero exit or timeout, fails if the
+output contains `SCRIPT ERROR`, and requires the test to print its `N passed, 0 failed` line.
+Verified by a scratch test with an undeclared identifier, which now fails `make test`.

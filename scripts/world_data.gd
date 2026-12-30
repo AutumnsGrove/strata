@@ -9,6 +9,10 @@ extends RefCounted
 var seed: int
 var gen: WorldGen
 var chunks: Dictionary = {}
+## Edits against the generated world (D88): chunk column → {section * 4096 + local index: block id}.
+## Kept whether or not the chunk is loaded, so a save can write them and an unload does not lose
+## them.
+var edits: Dictionary = {}
 
 
 func _init(world_seed: int = 0) -> void:
@@ -30,10 +34,13 @@ func has_chunk(position: Vector2i) -> bool:
 	return chunks.has(position)
 
 
-## The cached chunk at a column, generating it from the seed the first time it is asked for.
+## The cached chunk at a column, generating it from the seed the first time it is asked for and
+## replaying any recorded edits for it.
 func chunk_at(position: Vector2i) -> Chunk:
 	if not chunks.has(position):
-		chunks[position] = gen.generate_chunk(position)
+		var chunk := gen.generate_chunk(position)
+		_apply_edits(chunk, position)
+		chunks[position] = chunk
 	return chunks[position]
 
 
@@ -43,11 +50,68 @@ func get_block(x: int, y: int, z: int) -> int:
 	return chunk_at(chunk_position_of(x, z)).get_block(local_x(x), y, local_x(z))
 
 
+## Change a block and record it in the edit list — or forget the edit when the block is put back to
+## what the seed generates.
 func set_block(x: int, y: int, z: int, id: int) -> bool:
 	if y < Chunk.MIN_Y or y > Chunk.MAX_Y:
 		return false
-	return chunk_at(chunk_position_of(x, z)).set_block(local_x(x), y, local_x(z), id)
+	var position := chunk_position_of(x, z)
+	var lx := local_x(x)
+	var lz := local_x(z)
+	if not chunk_at(position).set_block(lx, y, lz, id):
+		return false
+	var section_index := Chunk.section_for_y(y)
+	var key := section_index * Section.VOLUME + Section.index(lx, Chunk.local_y(y), lz)
+	var original := gen.block_at(x, y, z)
+	if id == original:
+		_forget_edit(position, key)
+	else:
+		_record_edit(position, key, id)
+	return true
 
 
 func unload_chunk(position: Vector2i) -> void:
 	chunks.erase(position)
+
+
+## Replace the edit list (e.g. from a save) and drop cached chunks so they regenerate with it.
+func load_edits(new_edits: Dictionary) -> void:
+	edits = new_edits.duplicate(true)
+	chunks.clear()
+
+
+## How many blocks differ from the seed right now.
+func edited_count() -> int:
+	var total := 0
+	for chunk_edits: Dictionary in edits.values():
+		total += chunk_edits.size()
+	return total
+
+
+func _record_edit(position: Vector2i, key: int, id: int) -> void:
+	if not edits.has(position):
+		edits[position] = {}
+	(edits[position] as Dictionary)[key] = id
+
+
+func _forget_edit(position: Vector2i, key: int) -> void:
+	if not edits.has(position):
+		return
+	var chunk_edits: Dictionary = edits[position]
+	chunk_edits.erase(key)
+	if chunk_edits.is_empty():
+		edits.erase(position)
+
+
+func _apply_edits(chunk: Chunk, position: Vector2i) -> void:
+	if not edits.has(position):
+		return
+	var chunk_edits: Dictionary = edits[position]
+	for key: int in chunk_edits:
+		var id: int = chunk_edits[key]
+		var section_index := key / Section.VOLUME
+		var local := key % Section.VOLUME
+		var x := local % Section.SIZE
+		var z := (local / Section.SIZE) % Section.SIZE
+		var y := local / (Section.SIZE * Section.SIZE)
+		chunk.sections[section_index].set_block(x, y, z, id)

@@ -6,6 +6,8 @@
   `godot --headless --path . --script res://tests/<name>_test.gd`, bounded by `timeout 60`
   (`TEST_TIMEOUT`, D62). A script error before `quit()` leaves a headless test alive forever, so
   the bound is what turns a hang into a failure.
+- Godot exits 0 on a GDScript parse error, so the loop also checks each test's output and fails
+  on any `SCRIPT ERROR` or when the test never printed its `N passed, 0 failed` line (D96).
 - `make check` = `make test` + `make guard`. It is what the pre-commit hook, CI and a push require.
 - `make validate` = `gda scene validate` + `gda scene preflight` of the main scene, read for its verdict
   (`valid` and `started`), not its exit code. Local tooling only; gda is not installed in CI, where the
