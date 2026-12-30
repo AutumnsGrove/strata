@@ -250,6 +250,62 @@ func _run() -> void:
 		"pending %d after %d ticks" % [world.water.pending_count(), water_guard])
 	_check("ticking a quiet sim does nothing", not world.tick_water())
 
+	# D105 (pi-review): smoothed water corners read the diagonal chunk at a corner, so a change
+	# at a chunk corner rebuilds the diagonal view too.
+	var diag := {}
+	world._mark_section_dirty(diag, Vector3i(world.center.x * 16 + 15, 64, world.center.y * 16 + 15))
+	_check("a chunk-corner change marks the diagonal chunk sections",
+		diag.has(Vector3i(world.center.x + 1, world.center.y + 1, Chunk.section_for_y(64)))
+		and diag.has(Vector3i(world.center.x + 1, world.center.y, Chunk.section_for_y(64)))
+		and diag.has(Vector3i(world.center.x, world.center.y + 1, Chunk.section_for_y(64))),
+		str(diag.keys()))
+	var diagonal_view := world.view_at(world.center + Vector2i(1, 1))
+	_check("the diagonal chunk view is loaded", diagonal_view != null)
+	if diagonal_view != null:
+		var before_rebuilds := diagonal_view.rebuilds
+		world.set_block(world.center.x * 16 + 15, 200, world.center.y * 16 + 15, BlockTable.STONE)
+		_check("a block at a chunk corner rebuilds the diagonal chunk view",
+			diagonal_view.rebuilds > before_rebuilds,
+			"before %d after %d" % [before_rebuilds, diagonal_view.rebuilds])
+
+	# D105 (pi-review): water saved mid-flow resumes after the edits are restored, and wakes again
+	# when a chunk with edits is regenerated.
+	var source_world := World.new()
+	source_world.setup(1, 2)
+	source_world.load_budget_ms = 0.0
+	root.add_child(source_world)
+	await process_frame
+	var shelf_x := 8
+	var shelf_z := 8
+	var edited := WorldData.new(1)
+	for dz in range(-1, 2):
+		for dx in range(-1, 2):
+			edited.set_block(shelf_x + dx, 200, shelf_z + dz, BlockTable.STONE)
+	# A walled catch floor three blocks below so the test flow settles.
+	for dz in range(-8, 9):
+		for dx in range(-8, 9):
+			edited.set_block(shelf_x + dx, 197, shelf_z + dz, BlockTable.STONE)
+	edited.set_block(shelf_x, 201, shelf_z, BlockTable.WATER)
+	source_world.data.load_edits(edited.edits)
+	source_world.resume_water()
+	_check("restoring edits wakes the water sim", source_world.water.pending_count() > 0)
+	source_world.update_around(Vector3(shelf_x + 0.5, 70.0, shelf_z + 0.5))
+	source_world.flush()
+	var resume_guard := 0
+	while source_world.water.pending_count() > 0 and resume_guard < 120:
+		source_world.tick_water()
+		resume_guard += 1
+	_check("a restored source flows after loading",
+		source_world.get_block(shelf_x + 1, 201, shelf_z) == BlockTable.water_id(1),
+		"got %d" % source_world.get_block(shelf_x + 1, 201, shelf_z))
+	source_world.water.active.clear()
+	source_world.data.unload_chunk(source_world.center)
+	source_world.data.chunk_at(source_world.center)
+	_check("regenerating a chunk with edits wakes the sim again",
+		source_world.water.pending_count() > 0)
+	source_world.queue_free()
+	await process_frame
+
 	world.queue_free()
 	await process_frame
 	_finish()

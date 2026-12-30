@@ -885,3 +885,28 @@ on a landing cell.
 **2026-12-30.** Autumn's verdict on S6 after the translucent, smooth water and the landing fix:
 "u fixed it ! nice work" (with "that looks a lot better" on the look pass before it). Water flow
 ships as captured in `docs/CAPTURES.md`; the ladder moves to S7.
+
+## D105 — Water fixes from pi-review on PR #5
+
+**2026-12-30.** Fixes four findings on S6:
+
+- **A cell that cannot spread sideways no longer feeds its neighbours.** `WaterSim._strength_at`
+  now returns nothing when the cell has air or water below (it falls instead of spreading), so
+  digging the ground out from under a source makes the source fall and its old horizontal flow
+  recede instead of staying at level 1 for ever. `mark_dirty` also wakes a wider footprint — the
+  changed cell, its six face neighbours, and the level/diagonal cells that read a neighbour's
+  block beneath it — so the dependants of an undercut source are re-evaluated.
+- **Water resumes after a load.** `WorldData` emits `chunk_generated`; `World` listens and wakes
+  the water cells of any edits in a newly generated chunk, and `resume_water()` does the same for
+  a freshly restored edit list (called by `main.start_world`). A flow saved mid-tick settles on
+  load instead of staying frozen.
+- **Chunk corners rebuild the diagonal chunk.** Smoothed water corners read the diagonal cell, so
+  `_mark_section_dirty` and `World.set_block` now mark the 3×3 of chunk columns around a cell on
+  both seams (and the sections above and below at section seams), not just the four cardinals.
+- **Falling cells keep full height at a landing.** Already fixed in D103 before this review
+  arrived: a cell with water above keeps corner height 1.0 so its side closes the band down to
+  the pool surface.
+
+`water_sim_test` and `world_test` cover the undercut source, the wider wake footprint, the
+diagonal rebuild (through a `ChunkView.rebuilds` counter) and the resumed flow after loading and
+after a chunk regenerates.

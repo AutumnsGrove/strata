@@ -23,11 +23,16 @@ const MAX_LEVEL := 7
 const HORIZONTAL: Array[Vector2i] = [
 	Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1),
 ]
+## Every cell whose rules can read the changed block: itself, its six face neighbours, and the
+## horizontal/diagonal cells at its level and one above/below that look at a neighbour's block
+## beneath it (D105).
 const _NEIGHBOURS: Array[Vector3i] = [
 	Vector3i(0, 0, 0),
 	Vector3i(1, 0, 0), Vector3i(-1, 0, 0),
 	Vector3i(0, 1, 0), Vector3i(0, -1, 0),
 	Vector3i(0, 0, 1), Vector3i(0, 0, -1),
+	Vector3i(1, 1, 0), Vector3i(-1, 1, 0), Vector3i(1, -1, 0), Vector3i(-1, -1, 0),
+	Vector3i(1, 0, 1), Vector3i(-1, 0, 1), Vector3i(1, 0, -1), Vector3i(-1, 0, -1),
 ]
 
 var data: WorldData
@@ -116,10 +121,14 @@ func _update_water(cell: Vector3i, id: int, changed: Array[Vector3i]) -> void:
 
 
 ## What this cell pushes into a horizontal neighbour: 1 for a source or a falling cell, otherwise
-## the cell's level plus one; 99 when there is no water here.
+## the cell's level plus one; 99 when there is no water here or the cell cannot spread sideways
+## because it has air or water below (D105, mirroring the spread rule in `_update_water`).
 func _strength_at(x: int, y: int, z: int) -> int:
 	var id := data.get_block(x, y, z)
 	if not BlockTable.is_water(id):
+		return 99
+	var below := data.get_block(x, y - 1, z)
+	if below == BlockTable.AIR or BlockTable.is_water(below):
 		return 99
 	if id == BlockTable.WATER:
 		return 1

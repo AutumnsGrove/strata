@@ -38,7 +38,7 @@ var _building_view: ChunkView
 
 func _ready() -> void:
 	if data == null:
-		data = WorldData.new(seed)
+		_attach_data(WorldData.new(seed))
 	if water == null:
 		water = WaterSim.new(data)
 
@@ -47,8 +47,7 @@ func _ready() -> void:
 func setup(world_seed: int, distance: int = 8) -> void:
 	seed = world_seed
 	view_distance = distance
-	data = WorldData.new(world_seed)
-	water = WaterSim.new(data)
+	_attach_data(WorldData.new(world_seed))
 	water_elapsed = 0.0
 	for view in views.values():
 		(view as Node).queue_free()
@@ -58,6 +57,34 @@ func setup(world_seed: int, distance: int = 8) -> void:
 	center = Vector2i(999999, 999999)
 	_view_set.clear()
 	_data_set.clear()
+
+
+func _attach_data(world_data: WorldData) -> void:
+	data = world_data
+	water = WaterSim.new(data)
+	data.chunk_generated.connect(_on_chunk_generated)
+
+
+## Wake the water sim around every restored edit after a load or when a chunk with edits is
+## generated again (D105) — otherwise a flow saved mid-tick would stay frozen forever.
+func resume_water() -> void:
+	if water == null or data == null:
+		return
+	for position: Vector2i in data.edits:
+		_wake_edits(position)
+
+
+func _on_chunk_generated(position: Vector2i) -> void:
+	_wake_edits(position)
+
+
+func _wake_edits(position: Vector2i) -> void:
+	if water == null or not data.edits.has(position):
+		return
+	var chunk_edits: Dictionary = data.edits[position]
+	for key: int in chunk_edits:
+		var cell := WorldData.edit_position(position, key)
+		water.mark_dirty(cell.x, cell.y, cell.z)
 
 
 ## The chunk column containing a world position.
@@ -254,15 +281,22 @@ func set_block(x: int, y: int, z: int, id: int) -> bool:
 	var position_chunk := WorldData.chunk_position_of(x, z)
 	_rebuild_at(position_chunk)
 	var local_x := WorldData.local_x(x)
-	var local_z := WorldData.local_x(z)
+	var local_z := WorldData.local_z(z)
+	var dxs: Array[int] = [0]
 	if local_x == 0:
-		_rebuild_at(position_chunk + Vector2i(-1, 0))
+		dxs.append(-1)
 	elif local_x == Section.SIZE - 1:
-		_rebuild_at(position_chunk + Vector2i(1, 0))
+		dxs.append(1)
+	var dzs: Array[int] = [0]
 	if local_z == 0:
-		_rebuild_at(position_chunk + Vector2i(0, -1))
+		dzs.append(-1)
 	elif local_z == Section.SIZE - 1:
-		_rebuild_at(position_chunk + Vector2i(0, 1))
+		dzs.append(1)
+	for dx in dxs:
+		for dz in dzs:
+			if dx == 0 and dz == 0:
+				continue
+			_rebuild_at(position_chunk + Vector2i(dx, dz))
 	return true
 
 
@@ -297,25 +331,37 @@ func tick_water() -> bool:
 	return true
 
 
-## Queue the section holding a changed cell, plus any section next to it across a seam.
+## Queue the section holding a changed cell, plus every section whose faces or smoothed water
+## corners can read it: the 3×3 around its chunk position at section seams (diagonals included,
+## D105) and the sections above and below at section seams.
 func _mark_section_dirty(sections: Dictionary, cell: Vector3i) -> void:
 	var position_chunk := WorldData.chunk_position_of(cell.x, cell.z)
 	var section_index := Chunk.section_for_y(cell.y)
 	var local_x := WorldData.local_x(cell.x)
-	var local_z := WorldData.local_x(cell.z)
-	sections[Vector3i(position_chunk.x, position_chunk.y, section_index)] = true
+	var local_z := WorldData.local_z(cell.z)
+	var local_y := Chunk.local_y(cell.y)
+	var dxs: Array[int] = [0]
 	if local_x == 0:
-		sections[Vector3i(position_chunk.x - 1, position_chunk.y, section_index)] = true
+		dxs.append(-1)
 	elif local_x == Section.SIZE - 1:
-		sections[Vector3i(position_chunk.x + 1, position_chunk.y, section_index)] = true
+		dxs.append(1)
+	var dzs: Array[int] = [0]
 	if local_z == 0:
-		sections[Vector3i(position_chunk.x, position_chunk.y - 1, section_index)] = true
+		dzs.append(-1)
 	elif local_z == Section.SIZE - 1:
-		sections[Vector3i(position_chunk.x, position_chunk.y + 1, section_index)] = true
-	if section_index > 0:
-		sections[Vector3i(position_chunk.x, position_chunk.y, section_index - 1)] = true
-	if section_index < Chunk.SECTIONS - 1:
-		sections[Vector3i(position_chunk.x, position_chunk.y, section_index + 1)] = true
+		dzs.append(1)
+	var dys: Array[int] = [0]
+	if local_y == 0:
+		dys.append(-1)
+	elif local_y == Section.SIZE - 1:
+		dys.append(1)
+	for dx in dxs:
+		for dz in dzs:
+			for dy in dys:
+				var index := section_index + dy
+				if index < 0 or index >= Chunk.SECTIONS:
+					continue
+				sections[Vector3i(position_chunk.x + dx, position_chunk.y + dz, index)] = true
 
 
 func _rebuild_at(position_chunk: Vector2i) -> void:

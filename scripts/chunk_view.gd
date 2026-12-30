@@ -30,6 +30,8 @@ var build_on_ready := true
 var chunk: Chunk
 var world: WorldData
 var body: StaticBody3D
+## How many times this view has been (re)built, for tests to observe rebuilds (D105).
+var rebuilds := 0
 var _queue: Array[int] = []
 var _render_hidden: Array[bool] = []
 var _collision_hidden: Array[bool] = []
@@ -51,6 +53,7 @@ func show_chunk(data: Chunk, world_data: WorldData = null) -> void:
 
 ## Rebuild the whole view in one go (used for block edits, tests and `prime`).
 func rebuild() -> void:
+	rebuilds += 1
 	begin_build()
 	while build_step(0):
 		pass
@@ -138,6 +141,7 @@ func rebuild_section(index: int) -> void:
 	if chunk == null or body == null or index < 0 or index >= Chunk.SECTIONS:
 		rebuild()
 		return
+	rebuilds += 1
 	var label := "Section_%d" % index
 	for node in find_children(label, "MeshInstance3D", false, false):
 		remove_child(node)

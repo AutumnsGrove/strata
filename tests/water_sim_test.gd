@@ -24,6 +24,7 @@ func _run() -> void:
 	_test_infinite_source()
 	_test_wall_and_displace()
 	_test_dirty_cells()
+	_test_source_undercut()
 	_finish()
 
 
@@ -32,7 +33,7 @@ func _test_spread() -> void:
 	var sim := WaterSim.new(data)
 	data.set_block(0, PLATFORM_Y + 1, 0, BlockTable.WATER)
 	sim.mark_dirty(0, PLATFORM_Y + 1, 0)
-	_check("marking one cell queues it and its six neighbours", sim.pending_count() == 7,
+	_check("marking one cell queues its neighbourhood", sim.pending_count() == 15,
 		"got %d" % sim.pending_count())
 	var ticks := _run_until_quiet(sim)
 	_check("a source on flat ground settles", ticks < 12, "took %d ticks" % ticks)
@@ -177,7 +178,7 @@ func _test_dirty_cells() -> void:
 	_check("nothing is queued once the flow settles", sim.pending_count() == 0)
 	# An air cell far from any water does nothing, and only marks its own neighbourhood.
 	sim.mark_dirty(40, PLATFORM_Y + 1, 40)
-	_check("marking an air cell queues seven cells", sim.pending_count() == 7,
+	_check("marking an air cell queues its neighbourhood", sim.pending_count() == 15,
 		"got %d" % sim.pending_count())
 	var changed := sim.step()
 	_check("an air cell far from water changes nothing", changed.is_empty())
@@ -186,8 +187,32 @@ func _test_dirty_cells() -> void:
 	sim.mark_dirty(1, PLATFORM_Y + 1, 0)
 	var visited_before := sim.pending_count()
 	sim.step()
-	_check("a change near water only queues a small neighbourhood", visited_before <= 7
+	_check("a change near water only queues a small neighbourhood", visited_before <= 15
 		and sim.pending_count() <= 64, "pending %d" % sim.pending_count())
+
+
+func _test_source_undercut() -> void:
+	# D105 (pi-review): digging out the ground under a source makes it fall, and the horizontal
+	# flow it used to feed must recede rather than stay at level 1 for ever.
+	var data := _flat_world()
+	data.set_block(0, PLATFORM_Y + 1, 0, BlockTable.WATER)
+	var sim := WaterSim.new(data)
+	sim.mark_dirty(0, PLATFORM_Y + 1, 0)
+	_run_until_quiet(sim)
+	_check("flow exists around the source before the ground is removed",
+		data.get_block(3, PLATFORM_Y + 1, 0) == BlockTable.water_id(3))
+	data.set_block(0, PLATFORM_Y, 0, BlockTable.AIR)
+	sim.mark_dirty(0, PLATFORM_Y, 0)
+	for tick in 12:
+		sim.step()
+	_check("an undercut source falls instead of spreading sideways",
+		data.get_block(0, PLATFORM_Y, 0) == BlockTable.water_id(1),
+		"got %d" % data.get_block(0, PLATFORM_Y, 0))
+	_check("the old horizontal flow recedes",
+		data.get_block(1, PLATFORM_Y + 1, 0) == BlockTable.AIR
+		and data.get_block(3, PLATFORM_Y + 1, 0) == BlockTable.AIR,
+		"near %d far %d" % [data.get_block(1, PLATFORM_Y + 1, 0),
+			data.get_block(3, PLATFORM_Y + 1, 0)])
 
 
 func _flat_world() -> WorldData:
