@@ -728,3 +728,14 @@ not here.
 `edits.bin` means "no edits yet", a corrupt `edits.bin` is refused with its error, and a broken
 world folder is skipped by the list rather than breaking it. Tests point the store at a temporary
 folder.
+
+## D91 — The world list screen is a text UI over WorldStore
+
+**2026-12-30.** Technical call for S4 (D28, D87). `WorldList` is a `CanvasLayer` built in code,
+matching the palette's simple text look: saved worlds on the left as "name — seed N, mode" rows
+with Load and Delete buttons (or "No worlds yet"); on the right a New world form with name,
+seed (blank picks a random one, anything non-numeric is refused), terrain style (Rolling hills;
+"Cliffs & floating islands (later)" disabled, D18), mode (Creative; "Survival (later)" disabled,
+D8), keep inventory (stored for D25), Create, and an inline error line. Loading or creating emits
+`world_chosen(meta)` with the world's metadata including its id; deleting removes the folder and
+refreshes. Simple labels, not the D37 pixel-art HUD.
