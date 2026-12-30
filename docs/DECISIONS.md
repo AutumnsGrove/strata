@@ -607,3 +607,14 @@ the selected block back into it.
 for two follow-ups before the rung closes: a first-person held-item preview — a mini 3D block of
 the selected hotbar item in the corner of the view — and smoother streaming, because walking
 around during the captures was laggy (D77's one-chunk-per-frame build).
+
+## D79 — The mesher's interior skip applies only to uniform sections
+
+**2026-12-30.** Fixes a pi-review finding on PR #3 (supersedes the "only walks the boundary of a
+full section" shortcut in D69). Treating `count() == 4096` as "interior blocks can be skipped" is
+wrong for a full but mixed section: a generated lake column fills the y 48..63 section with stone
+below and water above, so every block is non-air but the interior lakebed's top faces still need
+drawing. The fast path now applies only when `Section.uniform_id()` is a single block that is
+opaque (for render) or solid (for collision), which `ChunkView` has already computed via
+`uniform_id()`. `chunk_mesher_test` builds a stone-under-water section and checks that all 256
+interior lakebed top faces appear in render and all 1,024 lakebed faces in collision.

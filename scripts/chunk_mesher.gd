@@ -169,7 +169,17 @@ static func _walk(section: Section, block_at: Callable, want_render: bool,
 	var collision_holder: Array = [null]
 	var blocks := section.blocks
 	var accessor := block_at.is_valid()
-	var only_boundary := section.count() == Section.VOLUME
+	# Only a section that is uniformly opaque (render) or uniformly solid (collision) can skip its
+	# interior: a full but mixed section (stone under water) still shows interior faces (D79).
+	var uniform := section.uniform_id()
+	var only_boundary := false
+	if uniform >= 0:
+		if want_render and want_collision:
+			only_boundary = BlockTable.is_opaque(uniform) and BlockTable.is_solid(uniform)
+		elif want_render:
+			only_boundary = BlockTable.is_opaque(uniform)
+		elif want_collision:
+			only_boundary = BlockTable.is_solid(uniform)
 	for y in Section.SIZE:
 		var y_base := y * 256
 		var on_y_edge := y == 0 or y == Section.SIZE - 1
