@@ -88,14 +88,15 @@ func _run() -> void:
 	data.set_block(2, surface, 2, BlockTable.AIR)
 	data.set_block(2, surface + 1, 2, BlockTable.STONE)
 	edits = data.edits
-	_check("saving edits succeeds", store.save_edits("my-world", edits))
+	_check("saving edits succeeds", store.save_edits("my-world", {DimensionTable.OVERWORLD: edits}))
 	_check("the edits file exists", FileAccess.file_exists(store.edits_path("my-world")))
 	var loaded := store.load_edits("my-world")
-	_check("the edits load back", bool(loaded.get("ok", false)) and loaded.get("edits") == edits,
+	_check("the edits load back", bool(loaded.get("ok", false))
+		and loaded.get("dimensions") == {DimensionTable.OVERWORLD: edits},
 		str(loaded.get("error", "")))
 	_check("a world with no edits file loads as no edits",
 		bool(store.load_edits("my-world-2").get("ok", false))
-		and (store.load_edits("my-world-2").get("edits", {}) as Dictionary).is_empty())
+		and (store.load_edits("my-world-2").get("dimensions", {}) as Dictionary).is_empty())
 
 	var corrupt_file := FileAccess.open(store.edits_path("my-world-2"), FileAccess.WRITE)
 	corrupt_file.store_string("not a save")
@@ -124,7 +125,8 @@ func _run() -> void:
 	var moved := WorldStore.new(TEMP_DIR)
 	_check("a fresh store on the same folder sees the same worlds", moved.list().size() == 3)
 	_check("a fresh store reads the saved edits",
-		moved.load_edits("my-world").get("edits") == edits)
+		(moved.load_edits("my-world").get("dimensions", {}) as Dictionary)
+			.get(DimensionTable.OVERWORLD) == edits)
 
 	_wipe(TEMP_DIR)
 	_finish()

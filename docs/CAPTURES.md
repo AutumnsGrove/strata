@@ -104,3 +104,29 @@ valid and clean. The capture script selects the water slot so the held-item prev
 
 **Verdict (2026-12-30, D104):** "u fixed it ! nice work" — accepted after the look pass (D102)
 and the landing fix (D103).
+
+## S7 — Dimensions
+
+**2026-12-30, 1280×720, Godot 4.7.2 Metal Forward+ on Apple M2.**
+
+Command: `godot --path . --script res://tools/capture.gd` (windowed, bounded, own throwaway worlds
+folder, view distance 4 for the capture). The capture creates a "Ruin Walk" world (seed 2), puts a
+board of the four new tiles on the hill near spawn, builds an unlit 4×5 portal frame by hand near
+spawn, ignites it through `WorldInteraction.place_selected()` with dark brick selected, steps into
+the portal and arrives in the dark dimension at the same x/z, then flies to a ruined plain cell
+12×13 with a portal frame and a machine. Also checked: `make check` green (30 tests),
+`make validate` valid and clean.
+
+| Shot | What it shows |
+|---|---|
+| `s7-tiles.png` | The four new tiles in daylight on the grass slope: dark brick with mortar courses, dark metal riveted plates, the glowing violet swirl of the portal block, and the machine casing with amber lights. |
+| `s7-portal-unlit.png` | A hand-built 4×5 frame standing on the hill near spawn with dark metal corner blocks and a clear 2×3 opening, dark brick in hand, HUD reading "Overworld". |
+| `s7-portal-lit.png` | The same frame after right-clicking inside while holding dark brick: the opening is filled with the glowing portal swirl. |
+| `s7-dark-arrival.png` | First person after stepping through: The Dark at the same x/z, standing in front of the auto-built arrival frame (brick ring, metal corners, lit portal), dark plain and distant ruins under the dim cold glow and fog, HUD reading "The Dark". |
+| `s7-dark-ruins.png` | A ruin of the dark plain from outside: broken roofless walls of dark brick with metal bands and pillars, a standing unlit 4×5 frame, gently rolling stone and paving under a near-black sky. |
+| `s7-dark-room.png` | Inside the ruin: the unlit portal frame on the wall and a machine block with its amber lights in the foreground, more broken walls and pillars in the fog behind. |
+| `s7-dark-machine.png` | A closer look at the machine stack in the dark ruins, amber lights reading against the dark casing, statuesque broken walls around it. |
+
+**Verdict (2026-12-30, D108):** "theres like a structure and everything! wow! ok so lets confirm
+all of these are good shots. its very dark and moody in the dark dimension. big fan of this."
+Accepted as-is; she also flagged the idea of developing villages on a structure system later.

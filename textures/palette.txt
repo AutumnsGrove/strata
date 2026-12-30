@@ -32,3 +32,18 @@ V #2f5cc0 water_shade
 x #4a80e8 water_light
 m #3f3f3f cobble_gap
 q #b6b6b6 cobble_highlight
+# S7: dark dimension blocks (D107).
+f #3b3540 dark_brick
+F #2c2730 dark_brick_shade
+j #4a4350 dark_brick_light
+i #221e26 dark_brick_mortar
+M #4a4f57 metal
+N #383c43 metal_shade
+H #6a707a metal_light
+I #9aa3ad metal_glint
+y #c78bff portal_glow
+z #7d3fd6 portal
+Z #35176b portal_deep
+E #46574d machine_body
+J #e08c2c machine_light
+K #8f531a machine_light_shade

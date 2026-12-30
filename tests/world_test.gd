@@ -312,6 +312,102 @@ func _run() -> void:
 	source_world.queue_free()
 	await process_frame
 
+	# S7: each dimension has its own data, water and edits, and switching tears the views down.
+	var dim_world := World.new()
+	dim_world.setup(1, 2)
+	dim_world.load_budget_ms = 0.0
+	root.add_child(dim_world)
+	await process_frame
+	_check("a world holds both dimensions' data",
+		dim_world.datas.has(DimensionTable.OVERWORLD) and dim_world.datas.has(DimensionTable.DARK),
+		str(dim_world.datas.keys()))
+	_check("the active dimension starts as the overworld",
+		dim_world.dimension_id == DimensionTable.OVERWORLD
+		and dim_world.data == dim_world.datas[DimensionTable.OVERWORLD])
+	_check("each dimension has its own generator",
+		dim_world.datas[DimensionTable.OVERWORLD].gen is WorldGen
+		and dim_world.datas[DimensionTable.DARK].gen is RuinGen)
+	_check("each dimension has its own water simulation",
+		dim_world.water == dim_world.waters[DimensionTable.OVERWORLD]
+		and dim_world.waters[DimensionTable.DARK] != dim_world.water)
+	dim_world.prime(Vector3(8.0, 70.0, 8.0), 1)
+	dim_world.flush()
+	_check("the overworld streams its views", not dim_world.views.is_empty())
+	dim_world.set_block(2, 200, 2, BlockTable.COBBLE)
+	_check("an overworld edit lands in the overworld's edit list",
+		not dim_world.datas[DimensionTable.OVERWORLD].edits.is_empty()
+		and dim_world.datas[DimensionTable.DARK].edits.is_empty())
+
+	_check("switching to the dark dimension succeeds",
+		dim_world.switch_dimension(DimensionTable.DARK))
+	_check("switching tears down the old views", dim_world.views.is_empty()
+		and dim_world.pending.is_empty(), "%d views" % dim_world.views.size())
+	_check("switching resets the streaming centre",
+		dim_world.center == Vector2i(999999, 999999))
+	_check("switching drops the old dimension's loaded chunks",
+		dim_world.datas[DimensionTable.OVERWORLD].chunks.is_empty())
+	_check("the active data and water are the dark dimension's",
+		dim_world.data == dim_world.datas[DimensionTable.DARK]
+		and dim_world.water == dim_world.waters[DimensionTable.DARK])
+	_check("switching to the same dimension is refused",
+		not dim_world.switch_dimension(DimensionTable.DARK))
+	_check("switching to an unknown dimension is refused",
+		not dim_world.switch_dimension("moon")
+		and dim_world.dimension_id == DimensionTable.DARK)
+
+	var dark_height: int = dim_world.data.gen.height_at(4, 4)
+	var dark_spot := Vector3(4.5, float(dark_height + 1), 4.5)
+	dim_world.prime(dark_spot, 1)
+	dim_world.flush()
+	_check("the dark dimension streams its own views", not dim_world.views.is_empty())
+	var dark_renders := true
+	for view in dim_world.views.values():
+		if (view as ChunkView).find_children("*", "MeshInstance3D", true, false).is_empty():
+			dark_renders = false
+	_check("the dark views render ruins instead of empty chunks", dark_renders)
+	_check("the dark ground is the ruined plain",
+		dim_world.data.gen.surface_block(4, 4) == dim_world.get_block(4, dark_height, 4)
+		and (dim_world.get_block(4, dark_height, 4) == BlockTable.STONE
+			or dim_world.get_block(4, dark_height, 4) == BlockTable.DARK_BRICK))
+	dim_world.set_block(4, 220, 4, BlockTable.DARK_METAL)
+	_check("a dark edit lands in the dark edit list only",
+		not dim_world.datas[DimensionTable.DARK].edits.is_empty()
+		and dim_world.datas[DimensionTable.DARK].edited_count() == 1)
+	var both_edits := dim_world.all_edits()
+	_check("all_edits carries both dimensions",
+		both_edits.has(DimensionTable.OVERWORLD) and both_edits.has(DimensionTable.DARK),
+		str(both_edits.keys()))
+
+	_check("switching back to the overworld succeeds",
+		dim_world.switch_dimension(DimensionTable.OVERWORLD))
+	_check("the dark dimension's chunks unloaded on the way out",
+		dim_world.datas[DimensionTable.DARK].chunks.is_empty())
+	dim_world.prime(Vector3(8.0, 70.0, 8.0), 1)
+	dim_world.flush()
+	_check("the overworld edit survived the round trip",
+		dim_world.get_block(2, 200, 2) == BlockTable.COBBLE)
+	_check("the dark edit did not leak into the overworld",
+		dim_world.get_block(4, 220, 4) == BlockTable.AIR)
+
+	# Saved per-dimension edits load back into their own dimensions.
+	var overworld_edits: Dictionary = dim_world.datas[DimensionTable.OVERWORLD].edits.duplicate(true)
+	var dark_edits: Dictionary = dim_world.datas[DimensionTable.DARK].edits.duplicate(true)
+	var reloaded := World.new()
+	reloaded.setup(1, 2)
+	reloaded.load_budget_ms = 0.0
+	root.add_child(reloaded)
+	await process_frame
+	reloaded.load_edits({DimensionTable.OVERWORLD: overworld_edits, DimensionTable.DARK: dark_edits})
+	_check("loading saved edits fills the overworld",
+		reloaded.datas[DimensionTable.OVERWORLD].get_block(2, 200, 2) == BlockTable.COBBLE)
+	_check("loading saved edits fills the dark dimension",
+		reloaded.datas[DimensionTable.DARK].get_block(4, 220, 4) == BlockTable.DARK_METAL)
+	_check("the empty dimension is left empty",
+		World.new().all_edits().is_empty())
+	dim_world.queue_free()
+	reloaded.queue_free()
+	await process_frame
+
 	world.queue_free()
 	await process_frame
 	_finish()

@@ -1,13 +1,15 @@
 class_name WorldData
 extends RefCounted
 
-## S3: the world as pure data over a seed (D6). Chunks are generated on demand from `WorldGen` and
-## cached by column position; blocks are addressed by world coordinates, including negative ones.
-## Break/place edits live in the cached chunk, so they persist while the chunk stays loaded and are
-## lost on unload until S4 saves them.
+## S3/S7: the world as pure data over a seed and a dimension (D6, D107). Chunks are generated on
+## demand from the dimension's generator (the overworld's `WorldGen` or the dark dimension's
+## `RuinGen`) and cached by column position; blocks are addressed by world coordinates, including
+## negative ones. Break/place edits live in the cached chunk, so they persist while the chunk
+## stays loaded and are lost on unload until S4 saves them.
 
 var seed: int
-var gen: WorldGen
+var dimension_id: String = DimensionTable.OVERWORLD
+var gen: TerrainGen
 var chunks: Dictionary = {}
 ## Edits against the generated world (D88): chunk column → {section * 4096 + local index: block id}.
 ## Kept whether or not the chunk is loaded, so a save can write them and an unload does not lose
@@ -20,9 +22,15 @@ var edits: Dictionary = {}
 signal chunk_generated(position: Vector2i)
 
 
-func _init(world_seed: int = 0) -> void:
+func _init(world_seed: int = 0, dimension: String = DimensionTable.OVERWORLD) -> void:
 	seed = world_seed
-	gen = WorldGen.new(world_seed)
+	dimension_id = dimension if DimensionTable.has(dimension) else DimensionTable.OVERWORLD
+	var record := DimensionTable.record(dimension_id)
+	var gen_seed := world_seed + int(record.get("seed_salt", 0))
+	if str(record.get("generator", "hills")) == "ruins":
+		gen = RuinGen.new(gen_seed)
+	else:
+		gen = WorldGen.new(gen_seed)
 
 
 ## The chunk column containing world x, z.
@@ -48,7 +56,7 @@ func has_chunk(position: Vector2i) -> bool:
 ## replaying any recorded edits for it.
 func chunk_at(position: Vector2i) -> Chunk:
 	if not chunks.has(position):
-		var chunk := gen.generate_chunk(position)
+		var chunk: Chunk = gen.generate_chunk(position)
 		_apply_edits(chunk, position)
 		chunks[position] = chunk
 		chunk_generated.emit(position)
@@ -73,7 +81,7 @@ func set_block(x: int, y: int, z: int, id: int) -> bool:
 		return false
 	var section_index := Chunk.section_for_y(y)
 	var key := section_index * Section.VOLUME + Section.index(lx, Chunk.local_y(y), lz)
-	var original := gen.block_at(x, y, z)
+	var original: int = gen.block_at(x, y, z)
 	if id == original:
 		_forget_edit(position, key)
 	else:

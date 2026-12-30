@@ -1,11 +1,14 @@
 class_name World
 extends Node3D
 
-## S3: streams chunks around the player (D40, D66, D70). `WorldData` holds the pure data and the
-## generated chunks; this node owns a `ChunkView` per chunk inside `view_distance` chunks of the
-## player (the D40 default is 8) and unloads what falls outside. Data is kept for every view and
-## its four neighbours, so a view is only ever meshed with its seams already available and never
-## needs rebuilding when a neighbour streams in.
+## S3/S7: streams chunks around the player (D40, D66, D70, D107). `WorldData` holds the pure data
+## and the generated chunks — one per dimension, each with its own `WaterSim` and edit list — and
+## this node owns a `ChunkView` per chunk inside `view_distance` chunks of the player (the D40
+## default is 8) and unloads what falls outside. Data is kept for every view and its four
+## neighbours, so a view is only ever meshed with its seams already available and never needs
+## rebuilding when a neighbour streams in. `switch_dimension` swaps the active dimension: views
+## tear down, the old dimension's chunks unload, and the caller re-streams the new one around the
+## player.
 ##
 ## Streaming is budgeted per frame: data generation happens one chunk per step and a view is
 ## built a section at a time (`ChunkView.begin_build`/`build_step`), so no single frame ever takes
@@ -24,6 +27,11 @@ const WATER_TICK_SECONDS := 0.2
 @export var view_distance: int = 8
 @export var load_budget_ms: float = 6.0
 
+var dimension_id: String = DimensionTable.OVERWORLD
+## One data and one water simulation per dimension id (D107); `data` and `water` point at the
+## active dimension.
+var datas: Dictionary = {}
+var waters: Dictionary = {}
 var data: WorldData
 var water: WaterSim
 var water_elapsed := 0.0
@@ -38,19 +46,42 @@ var _building_view: ChunkView
 
 func _ready() -> void:
 	if data == null:
-		_attach_data(WorldData.new(seed))
-	if water == null:
-		water = WaterSim.new(data)
+		_setup_dimensions(seed)
+	if water == null and data != null:
+		water = waters.get(dimension_id)
 
 
-## Point the world at a seed (before or after entering the tree).
+## Point the world at a seed (before or after entering the tree). Every dimension in the table
+## gets its own data and water simulation; the overworld is active.
 func setup(world_seed: int, distance: int = 8) -> void:
 	seed = world_seed
 	view_distance = distance
-	_attach_data(WorldData.new(world_seed))
+	_teardown_views()
+	_setup_dimensions(world_seed)
 	water_elapsed = 0.0
+
+
+func _setup_dimensions(world_seed: int) -> void:
+	if data != null and data.chunk_generated.is_connected(_on_chunk_generated):
+		data.chunk_generated.disconnect(_on_chunk_generated)
+	datas = {}
+	waters = {}
+	dimension_id = DimensionTable.OVERWORLD
+	for id in DimensionTable.ids():
+		var dim_data := WorldData.new(world_seed, id)
+		datas[id] = dim_data
+		waters[id] = WaterSim.new(dim_data)
+	data = datas[dimension_id]
+	water = waters[dimension_id]
+	data.chunk_generated.connect(_on_chunk_generated)
+
+
+func _teardown_views() -> void:
 	for view in views.values():
-		(view as Node).queue_free()
+		var node := view as Node
+		if node.get_parent() == self:
+			remove_child(node)
+		node.queue_free()
 	views.clear()
 	_cancel_building()
 	pending.clear()
@@ -59,32 +90,66 @@ func setup(world_seed: int, distance: int = 8) -> void:
 	_data_set.clear()
 
 
-func _attach_data(world_data: WorldData) -> void:
-	data = world_data
-	water = WaterSim.new(data)
+## Make another dimension active (D107): tear down the views, drop the old dimension's loaded
+## chunks and point `data` and `water` at the new dimension's. The caller streams the new
+## dimension around wherever the player arrives.
+func switch_dimension(id: String) -> bool:
+	if id == dimension_id or not datas.has(id):
+		return false
+	if data != null and data.chunk_generated.is_connected(_on_chunk_generated):
+		data.chunk_generated.disconnect(_on_chunk_generated)
+	_teardown_views()
+	if water != null:
+		water.active.clear()
+	if data != null:
+		for position: Vector2i in data.chunks.keys():
+			data.unload_chunk(position)
+	dimension_id = id
+	data = datas[id]
+	water = waters[id]
+	water_elapsed = 0.0
 	data.chunk_generated.connect(_on_chunk_generated)
+	return true
+
+
+## Every dimension's edit list, keyed by dimension id, for saving.
+func all_edits() -> Dictionary:
+	var result := {}
+	for id in datas:
+		var dim_data: WorldData = datas[id]
+		if not dim_data.edits.is_empty():
+			result[id] = dim_data.edits
+	return result
+
+
+## Replace every dimension's edit list (e.g. from a save).
+func load_edits(saved: Dictionary) -> void:
+	for id in datas:
+		var dim_data: WorldData = datas[id]
+		dim_data.load_edits(saved.get(id, {}))
 
 
 ## Wake the water sim around the edits of already-loaded chunks (D105, D106). Unloaded chunks wait
 ## until `chunk_generated` fires as they stream in, so resuming never generates the whole save.
 func resume_water() -> void:
-	if water == null or data == null:
-		return
-	for position: Vector2i in data.chunks:
-		_wake_edits(position)
+	for id in datas:
+		var dim_data: WorldData = datas[id]
+		var sim: WaterSim = waters[id]
+		for position: Vector2i in dim_data.chunks:
+			_wake_edits(sim, dim_data, position)
 
 
 func _on_chunk_generated(position: Vector2i) -> void:
-	_wake_edits(position)
+	_wake_edits(water, data, position)
 
 
-func _wake_edits(position: Vector2i) -> void:
-	if water == null or not data.edits.has(position):
+func _wake_edits(sim: WaterSim, dim_data: WorldData, position: Vector2i) -> void:
+	if sim == null or dim_data == null or not dim_data.edits.has(position):
 		return
-	var chunk_edits: Dictionary = data.edits[position]
+	var chunk_edits: Dictionary = dim_data.edits[position]
 	for key: int in chunk_edits:
 		var cell := WorldData.edit_position(position, key)
-		water.mark_dirty(cell.x, cell.y, cell.z)
+		sim.mark_dirty(cell.x, cell.y, cell.z)
 
 
 ## The chunk column containing a world position.

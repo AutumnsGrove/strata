@@ -18,6 +18,9 @@ extends Node
 @export var night_sky_energy: float = 0.05
 ## Whether `_process` advances time on its own; tests turn this off and call `advance`.
 @export var auto_advance: bool = true
+## When true the clock keeps ticking but the lights and sky are left alone — the dark dimension
+## has no natural light and drives its own atmosphere (D107).
+@export var override_lighting: bool = false
 
 var time: float = 0.0
 
@@ -38,6 +41,8 @@ func advance(delta: float) -> void:
 
 
 func apply() -> void:
+	if override_lighting:
+		return
 	var direction := DayCycle.sun_direction(time)
 	if sun != null:
 		# A DirectionalLight3D shines along its local -Z; looking_at points -Z at the target.

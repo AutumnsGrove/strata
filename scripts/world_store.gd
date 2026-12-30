@@ -1,10 +1,10 @@
 class_name WorldStore
 extends RefCounted
 
-## S4: worlds on disk (D28, D87, D90). One folder per world under the store root — by default
-## `user://worlds/` — holding `world.json` (name, seed, terrain, mode, keep inventory, version) and
-## `edits.bin` (the encoded edit list, D89). Pure file work: no nodes, so tests point the root at
-## a temporary folder.
+## S4/S7: worlds on disk (D28, D87, D90, D107). One folder per world under the store root — by
+## default `user://worlds/` — holding `world.json` (name, seed, terrain, mode, keep inventory,
+## version) and `edits.bin` (the encoded per-dimension edit lists, D89). Pure file work: no nodes,
+## so tests point the root at a temporary folder.
 
 const DEFAULT_DIR := "user://worlds"
 const META_FILE := "world.json"
@@ -117,29 +117,29 @@ func save_meta(meta: Dictionary) -> bool:
 	return _write_meta(id, meta)
 
 
-## Encode and write a world's edit list.
-func save_edits(id: String, edits: Dictionary) -> bool:
+## Encode and write a world's edit lists (`{dimension id: edits}`, D107).
+func save_edits(id: String, dimensions: Dictionary) -> bool:
 	if not _valid_id(id) or not DirAccess.dir_exists_absolute(
 			ProjectSettings.globalize_path(world_dir(id))):
 		return false
 	var file := FileAccess.open(edits_path(id), FileAccess.WRITE)
 	if file == null:
 		return false
-	file.store_buffer(WorldSave.encode_edits(edits))
+	file.store_buffer(WorldSave.encode_edits(dimensions))
 	file.close()
 	return true
 
 
-## Read and decode a world's edit list: {"ok": true, "edits": {...}} (a world with no edits file
-## yet is empty, not an error) or {"ok": false, "error": "..."}.
+## Read and decode a world's edit lists: {"ok": true, "dimensions": {dimension id: edits}} (a world
+## with no edits file yet is empty, not an error) or {"ok": false, "error": "..."}.
 func load_edits(id: String) -> Dictionary:
 	if not _valid_id(id):
-		return {"ok": false, "error": "bad world id", "edits": {}}
+		return {"ok": false, "error": "bad world id", "dimensions": {}}
 	if not FileAccess.file_exists(edits_path(id)):
-		return {"ok": true, "edits": {}}
+		return {"ok": true, "dimensions": {}}
 	var file := FileAccess.open(edits_path(id), FileAccess.READ)
 	if file == null:
-		return {"ok": false, "error": "could not open edits file", "edits": {}}
+		return {"ok": false, "error": "could not open edits file", "dimensions": {}}
 	return WorldSave.decode_edits(file.get_buffer(file.get_length()))
 
 

@@ -16,6 +16,7 @@ var search_field: LineEdit
 var palette_list: VBoxContainer
 var palette_buttons: Array[Button] = []
 var palette_open := false
+var dimension_label: Label
 
 
 func _ready() -> void:
@@ -55,6 +56,15 @@ func _build() -> void:
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
+
+	dimension_label = Label.new()
+	dimension_label.name = "Dimension"
+	dimension_label.position = Vector2(14, 10)
+	dimension_label.add_theme_color_override("font_color", Color(0.9, 0.92, 1.0))
+	dimension_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
+	dimension_label.add_theme_constant_override("outline_size", 4)
+	dimension_label.text = DimensionTable.name_of(DimensionTable.OVERWORLD)
+	root.add_child(dimension_label)
 
 	var column := VBoxContainer.new()
 	column.name = "Column"
@@ -138,6 +148,12 @@ func _refresh() -> void:
 		label.set_meta("selected", chosen)
 		label.add_theme_color_override("font_color",
 			Color(1.0, 0.95, 0.55) if chosen else Color(0.82, 0.84, 0.88))
+
+
+## Show which dimension the player is in (D107).
+func set_dimension(dimension_name: String) -> void:
+	if dimension_label != null:
+		dimension_label.text = dimension_name
 
 
 func open_palette() -> void:
