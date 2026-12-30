@@ -14,6 +14,10 @@ const SAND := 5
 const WOOD := 6
 const LEAVES := 7
 const WATER := 8
+## Flowing water levels 1..7 (D97). Level 0 is the source (WATER) and 8 is falling, which is
+## carried by "water above" rather than by an id.
+const WATER_1 := 9
+const WATER_7 := 15
 
 const TOP := 0
 const SIDE := 1
@@ -45,11 +49,47 @@ const _RECORDS := {
 }
 
 
+## Whether the id is any water: the source or one of the seven flowing levels.
+static func is_water(id: int) -> bool:
+	return id >= WATER and id <= WATER_7
+
+
+## Whether the id is flowing water (levels 1..7) rather than a source.
+static func is_flowing(id: int) -> bool:
+	return id >= WATER_1 and id <= WATER_7
+
+
+## The level of a water id: 0 for a source, 1..7 for flowing water, -1 for anything else.
+static func water_level(id: int) -> int:
+	if id == WATER:
+		return 0
+	if is_flowing(id):
+		return id - WATER
+	return -1
+
+
+## The water id for a level: 0 is the source, 1..7 are the flowing levels, anything else is air.
+static func water_id(level: int) -> int:
+	if level == 0:
+		return WATER
+	if level >= 1 and level <= 7:
+		return WATER + level
+	return AIR
+
+
 static func has(id: int) -> bool:
-	return _RECORDS.has(id)
+	return _RECORDS.has(id) or is_water(id)
+
+
+## Whether a block can be picked and placed from the hand: every named block except the flowing
+## water levels, which only the simulation makes.
+static func is_placeable(id: int) -> bool:
+	return has(id) and id != AIR and not is_flowing(id)
 
 
 static func name_of(id: int) -> String:
+	if is_water(id):
+		return "flowing water" if is_flowing(id) else "water"
 	if not _RECORDS.has(id):
 		return ""
 	var record: Dictionary = _RECORDS[id]
@@ -57,6 +97,8 @@ static func name_of(id: int) -> String:
 
 
 static func is_opaque(id: int) -> bool:
+	if is_water(id):
+		return false
 	if not _RECORDS.has(id):
 		return false
 	var record: Dictionary = _RECORDS[id]
@@ -64,6 +106,8 @@ static func is_opaque(id: int) -> bool:
 
 
 static func is_solid(id: int) -> bool:
+	if is_water(id):
+		return false
 	if not _RECORDS.has(id):
 		return false
 	var record: Dictionary = _RECORDS[id]
@@ -71,6 +115,8 @@ static func is_solid(id: int) -> bool:
 
 
 static func tile_for(id: int, face: int) -> String:
+	if is_water(id):
+		return "water" if face >= 0 and face < FACE_COUNT else ""
 	if not _RECORDS.has(id) or face < 0 or face >= FACE_COUNT:
 		return ""
 	var record: Dictionary = _RECORDS[id]

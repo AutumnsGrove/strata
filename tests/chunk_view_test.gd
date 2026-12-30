@@ -62,6 +62,11 @@ func _run() -> void:
 					"got %d×%d" % [texture.get_width(), texture.get_height()])
 			_check("the material is named after its tile", material.resource_name == "stone",
 				material.resource_name)
+	var water_material := ChunkView._materials().get("water") as StandardMaterial3D
+	_check("water is translucent", water_material != null
+		and water_material.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA
+		and water_material.albedo_color.a < 1.0,
+		str(water_material.albedo_color if water_material != null else null))
 
 	var bodies := view.find_children("*", "StaticBody3D", true, false)
 	_check("the chunk has one static body", bodies.size() == 1, "got %d" % bodies.size())
@@ -106,6 +111,30 @@ func _run() -> void:
 	_check("stone beside water still collides",
 		shore_view.find_children("*", "CollisionShape3D", true, false).size() == 1)
 	shore_view.queue_free()
+	await process_frame
+
+	# Rebuilding one section in place (D101): removing a section's only block drops its mesh.
+	var single := Chunk.new(Vector2i.ZERO)
+	single.set_block(0, 64, 0, BlockTable.STONE)
+	var single_view := ChunkView.new()
+	single_view.show_chunk(single, null)
+	root.add_child(single_view)
+	await process_frame
+	_check("the single-block section has a mesh and a shape",
+		single_view.find_children("*", "MeshInstance3D", true, false).size() == 1
+		and single_view.find_children("*", "CollisionShape3D", true, false).size() == 1)
+	single.set_block(0, 64, 0, BlockTable.AIR)
+	single_view.rebuild_section(8)
+	_check("rebuilding the section drops its mesh",
+		single_view.find_children("*", "MeshInstance3D", true, false).is_empty())
+	_check("rebuilding the section drops its collision shape",
+		single_view.find_children("*", "CollisionShape3D", true, false).is_empty())
+	single.set_block(1, 64, 0, BlockTable.WATER)
+	single_view.rebuild_section(8)
+	_check("rebuilding the section picks up new water",
+		single_view.find_children("*", "MeshInstance3D", true, false).size() == 1
+		and single_view.find_children("*", "CollisionShape3D", true, false).is_empty())
+	single_view.queue_free()
 	await process_frame
 
 	# Two blocks either side of the section 8/9 seam: 12 faces minus the two facing each other.

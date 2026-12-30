@@ -17,12 +17,16 @@ signal block_changed(x: int, y: int, z: int, id: int)
 const NEIGHBOURS: Array[Vector2i] = [
 	Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1),
 ]
+## D97: the water simulation ticks five times a second.
+const WATER_TICK_SECONDS := 0.2
 
 @export var seed: int = 0
 @export var view_distance: int = 8
 @export var load_budget_ms: float = 6.0
 
 var data: WorldData
+var water: WaterSim
+var water_elapsed := 0.0
 var views: Dictionary = {}
 var pending: Array[Vector2i] = []
 var center := Vector2i(999999, 999999)
@@ -34,14 +38,17 @@ var _building_view: ChunkView
 
 func _ready() -> void:
 	if data == null:
-		data = WorldData.new(seed)
+		_attach_data(WorldData.new(seed))
+	if water == null:
+		water = WaterSim.new(data)
 
 
 ## Point the world at a seed (before or after entering the tree).
 func setup(world_seed: int, distance: int = 8) -> void:
 	seed = world_seed
 	view_distance = distance
-	data = WorldData.new(world_seed)
+	_attach_data(WorldData.new(world_seed))
+	water_elapsed = 0.0
 	for view in views.values():
 		(view as Node).queue_free()
 	views.clear()
@@ -50,6 +57,34 @@ func setup(world_seed: int, distance: int = 8) -> void:
 	center = Vector2i(999999, 999999)
 	_view_set.clear()
 	_data_set.clear()
+
+
+func _attach_data(world_data: WorldData) -> void:
+	data = world_data
+	water = WaterSim.new(data)
+	data.chunk_generated.connect(_on_chunk_generated)
+
+
+## Wake the water sim around the edits of already-loaded chunks (D105, D106). Unloaded chunks wait
+## until `chunk_generated` fires as they stream in, so resuming never generates the whole save.
+func resume_water() -> void:
+	if water == null or data == null:
+		return
+	for position: Vector2i in data.chunks:
+		_wake_edits(position)
+
+
+func _on_chunk_generated(position: Vector2i) -> void:
+	_wake_edits(position)
+
+
+func _wake_edits(position: Vector2i) -> void:
+	if water == null or not data.edits.has(position):
+		return
+	var chunk_edits: Dictionary = data.edits[position]
+	for key: int in chunk_edits:
+		var cell := WorldData.edit_position(position, key)
+		water.mark_dirty(cell.x, cell.y, cell.z)
 
 
 ## The chunk column containing a world position.
@@ -86,11 +121,18 @@ func flush() -> void:
 		pass
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if load_budget_ms <= 0.0:
+		if water != null and water.pending_count() > 0 and delta > 0.0:
+			_tick_water_from(delta)
 		return
-	if _building_view == null and pending.is_empty():
-		return
+	if _building_view != null or not pending.is_empty():
+		_stream_with_budget()
+	if water != null and water.pending_count() > 0 and delta > 0.0:
+		_tick_water_from(delta)
+
+
+func _stream_with_budget() -> void:
 	var started := Time.get_ticks_usec()
 	var budget := int(load_budget_ms * 1000.0)
 	while true:
@@ -233,20 +275,93 @@ func get_block(x: int, y: int, z: int) -> int:
 func set_block(x: int, y: int, z: int, id: int) -> bool:
 	if not data.set_block(x, y, z, id):
 		return false
+	if water != null:
+		water.mark_dirty(x, y, z)
 	block_changed.emit(x, y, z, id)
 	var position_chunk := WorldData.chunk_position_of(x, z)
 	_rebuild_at(position_chunk)
 	var local_x := WorldData.local_x(x)
-	var local_z := WorldData.local_x(z)
+	var local_z := WorldData.local_z(z)
+	var dxs: Array[int] = [0]
 	if local_x == 0:
-		_rebuild_at(position_chunk + Vector2i(-1, 0))
+		dxs.append(-1)
 	elif local_x == Section.SIZE - 1:
-		_rebuild_at(position_chunk + Vector2i(1, 0))
+		dxs.append(1)
+	var dzs: Array[int] = [0]
 	if local_z == 0:
-		_rebuild_at(position_chunk + Vector2i(0, -1))
+		dzs.append(-1)
 	elif local_z == Section.SIZE - 1:
-		_rebuild_at(position_chunk + Vector2i(0, 1))
+		dzs.append(1)
+	for dx in dxs:
+		for dz in dzs:
+			if dx == 0 and dz == 0:
+				continue
+			_rebuild_at(position_chunk + Vector2i(dx, dz))
 	return true
+
+
+## Advance the water simulation by `delta` seconds of fixed ticks (D97).
+func _tick_water_from(delta: float) -> void:
+	water_elapsed += delta
+	var ticks := 0
+	while water_elapsed >= WATER_TICK_SECONDS and ticks < 8:
+		water_elapsed -= WATER_TICK_SECONDS
+		ticks += 1
+		if not tick_water():
+			break
+
+
+## One water tick: step the sim and rebuild the sections its changes touched. Returns true when
+## something changed.
+func tick_water() -> bool:
+	if water == null:
+		return false
+	var changed := water.step()
+	if changed.is_empty():
+		return false
+	var sections := {}
+	for cell in changed:
+		_mark_section_dirty(sections, cell)
+	for key: Vector3i in sections:
+		var view := view_at(Vector2i(key.x, key.y))
+		if view != null:
+			view.rebuild_section(key.z)
+	for cell in changed:
+		block_changed.emit(cell.x, cell.y, cell.z, data.get_block(cell.x, cell.y, cell.z))
+	return true
+
+
+## Queue the section holding a changed cell, plus every section whose faces or smoothed water
+## corners can read it: the 3×3 around its chunk position at section seams (diagonals included,
+## D105) and the sections above and below at section seams.
+func _mark_section_dirty(sections: Dictionary, cell: Vector3i) -> void:
+	var position_chunk := WorldData.chunk_position_of(cell.x, cell.z)
+	var section_index := Chunk.section_for_y(cell.y)
+	var local_x := WorldData.local_x(cell.x)
+	var local_z := WorldData.local_z(cell.z)
+	var local_y := Chunk.local_y(cell.y)
+	var dxs: Array[int] = [0]
+	if local_x == 0:
+		dxs.append(-1)
+	elif local_x == Section.SIZE - 1:
+		dxs.append(1)
+	var dzs: Array[int] = [0]
+	if local_z == 0:
+		dzs.append(-1)
+	elif local_z == Section.SIZE - 1:
+		dzs.append(1)
+	var dys: Array[int] = [0]
+	if local_y == 0:
+		dys.append(-1)
+	elif local_y == Section.SIZE - 1:
+		dys.append(1)
+	for dx in dxs:
+		for dz in dzs:
+			for dy in dys:
+				var index := section_index + dy
+				if index < 0 or index >= Chunk.SECTIONS:
+					continue
+				sections[Vector3i(position_chunk.x + dx, position_chunk.y + dz, index)] = true
 
 
 func _rebuild_at(position_chunk: Vector2i) -> void:

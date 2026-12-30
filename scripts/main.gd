@@ -66,6 +66,7 @@ func start_world(chosen: Dictionary) -> void:
 	var loaded := store.load_edits(str(meta.get("id", "")))
 	if bool(loaded.get("ok", false)):
 		world.data.load_edits(loaded.get("edits", {}))
+		world.resume_water()
 	else:
 		push_warning("strata: %s" % str(loaded.get("error", "saved edits could not be loaded")))
 	world.block_changed.connect(_on_block_changed)

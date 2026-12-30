@@ -15,6 +15,11 @@ var chunks: Dictionary = {}
 var edits: Dictionary = {}
 
 
+## Emitted whenever a chunk is generated and cached (not when it is served from the cache), so the
+## world can wake anything that depends on the chunk's restored edits (D105).
+signal chunk_generated(position: Vector2i)
+
+
 func _init(world_seed: int = 0) -> void:
 	seed = world_seed
 	gen = WorldGen.new(world_seed)
@@ -30,6 +35,11 @@ static func local_x(value: int) -> int:
 	return posmod(value, Section.SIZE)
 
 
+## World z inside its chunk column, 0..15 (the same wrap as x).
+static func local_z(value: int) -> int:
+	return posmod(value, Section.SIZE)
+
+
 func has_chunk(position: Vector2i) -> bool:
 	return chunks.has(position)
 
@@ -41,6 +51,7 @@ func chunk_at(position: Vector2i) -> Chunk:
 		var chunk := gen.generate_chunk(position)
 		_apply_edits(chunk, position)
 		chunks[position] = chunk
+		chunk_generated.emit(position)
 	return chunks[position]
 
 
@@ -101,6 +112,16 @@ func _forget_edit(position: Vector2i, key: int) -> void:
 	chunk_edits.erase(key)
 	if chunk_edits.is_empty():
 		edits.erase(position)
+
+
+## The world position of an edit key in a chunk column (section * 4096 + local index).
+static func edit_position(position: Vector2i, key: int) -> Vector3i:
+	var local := key % Section.VOLUME
+	var section_index := key / Section.VOLUME
+	return Vector3i(
+		position.x * Section.SIZE + local % Section.SIZE,
+		Chunk.MIN_Y + section_index * Section.SIZE + local / (Section.SIZE * Section.SIZE),
+		position.y * Section.SIZE + (local / Section.SIZE) % Section.SIZE)
 
 
 func _apply_edits(chunk: Chunk, position: Vector2i) -> void:

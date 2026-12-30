@@ -58,6 +58,29 @@ func _run() -> void:
 	_check("an unknown id has no tile", BlockTable.tile_for(200, BlockTable.TOP) == "")
 	_check("an unknown face has no tile", BlockTable.tile_for(BlockTable.GRASS, 9) == "")
 
+	# Water levels (D97): the source plus seven flowing ids share the water tile.
+	_check("the water source is level 0", BlockTable.water_level(BlockTable.WATER) == 0)
+	_check("flowing water ids map to levels 1 to 7",
+		BlockTable.water_level(BlockTable.WATER_1) == 1
+		and BlockTable.water_level(BlockTable.WATER_7) == 7)
+	_check("a flowing level round-trips",
+		BlockTable.water_id(3) == BlockTable.WATER + 3
+		and BlockTable.water_level(BlockTable.water_id(5)) == 5)
+	_check("a non-water id has no level", BlockTable.water_level(BlockTable.STONE) == -1)
+	_check("level 8 is not a water id", BlockTable.water_id(8) == BlockTable.AIR
+		and BlockTable.water_id(-1) == BlockTable.AIR)
+	var flow_ok := true
+	for level in range(1, 8):
+		var id := BlockTable.water_id(level)
+		if not BlockTable.is_water(id) or not BlockTable.is_flowing(id) or BlockTable.is_opaque(id) \
+				or BlockTable.is_solid(id) or BlockTable.tile_for(id, BlockTable.TOP) != "water" \
+				or BlockTable.is_placeable(id) or BlockTable.name_of(id) != "flowing water":
+			flow_ok = false
+	_check("every flowing level renders water and never collides or hides faces", flow_ok)
+	_check("the source water is water and placeable",
+		BlockTable.is_water(BlockTable.WATER) and not BlockTable.is_flowing(BlockTable.WATER)
+		and BlockTable.is_placeable(BlockTable.WATER) and BlockTable.name_of(BlockTable.WATER) == "water")
+
 	var all_tiles := BlockTable.tiles()
 	_check("the tile list names the ten block tiles", all_tiles.size() == 10,
 		"got %d" % all_tiles.size())

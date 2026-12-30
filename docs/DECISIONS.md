@@ -790,3 +790,140 @@ fails to parse, so `make test` printed the parse error and counted the test as p
 test loop now captures each test's output and fails on a non-zero exit or timeout, fails if the
 output contains `SCRIPT ERROR`, and requires the test to print its `N passed, 0 failed` line.
 Verified by a scratch test with an undeclared identifier, which now fails `make test`.
+
+## D97 — S6 scope: classic water levels, infinite sources, a fixed tick over dirty cells
+
+**2026-12-30.** Autumn's calls for S6 (D21):
+
+- **Classic levels with lowered surfaces.** Water is a source (level 0) plus seven flowing levels
+  (1–7); a falling column (water above) renders full height, and a flowing surface renders lower
+  for weaker levels — source/falling 8/8, level 1 at 7/8 down to level 7 at 1/8.
+- **Classic infinite sources.** Placing water makes a source; two horizontally adjacent sources
+  with solid ground below turn flowing water into a new source, and removing a source lets the
+  flow recede.
+- **Fixed tick over dirty cells.** The water simulation steps at a fixed tick (5 per second) and
+  only re-evaluates cells near what changed, so a big lake costs nothing at rest and a flow only
+  touches what it reaches.
+
+## D98 — Water levels are block ids 8 to 15
+
+**2026-12-30.** Technical call for S6 (D57, D97). The water source keeps id 8 (`BlockTable.WATER`,
+level 0) and the seven flowing levels are ids 9–15 (`WATER_1`..`WATER_7`); falling is not an id
+but "there is water directly above". All water ids share the `water` tile, are never opaque, never
+solid and never placeable: `BlockTable.water_level`/`water_id` map between ids and levels,
+`is_water`/`is_flowing` answer the rest, and `is_placeable` keeps the flowing levels out of the
+hotbar palette. Saves accept the flowing ids because `BlockTable.has` knows them.
+
+## D99 — The water simulation: sources, levels, falling, recede and infinite sources
+
+**2026-12-30.** Technical call for S6 (D21, D97, D98). `WaterSim` is pure rules over `WorldData`
+with no timer of its own: `mark_dirty` queues a cell and its six neighbours, `step` visits only
+what is queued (sorted y, z, x so a tick is deterministic) and returns the cells whose block
+changed. A source spreads level 1 to horizontal air neighbours and falls into air below; a
+flowing level L spreads L + 1 up to 7; water prefers falling, and a cell with air or water below
+does not spread sideways (a falling column stays a column and spreads at level 1 where it lands on
+solid ground). A cell fed from above is level 1; a flowing cell takes the strength of its
+strongest horizontal feeder or dries to air when it has none, so removing a source recedes the
+flow one cell per tick. Two horizontal source neighbours with solid ground below turn flowing
+water into a source (classic infinite source); a lone flowing cell dries up.
+
+## D100 — Water renders with a lowered surface per level
+
+**2026-12-30.** Technical call for S6 (D97, D98). `ChunkMesher.water_height` gives a source or a
+falling cell (water above) a full block, and a flowing level L a surface at `(8 − L) / 8` —
+level 1 at 7/8 down to level 7 at 1/8. Water is meshed apart from the cube walk: the top face
+sits at that height with its texture clipped to it (v 0..h), sides stop at the surface (their
+texture clipped to match), and where water meets lower water the higher block draws a band
+between the two surfaces instead of a full side. Faces are culled against opaque blocks and
+equal-or-higher water; the bottom stays against air. Collision never includes water because it is
+not a solid block (D64).
+
+## D101 — The world ticks water and rebuilds only the sections it touches
+
+**2026-12-30.** Technical call for S6 (D97, D99, D100). `World` owns a `WaterSim` over its data:
+every `set_block` marks the cell and its neighbours dirty, and `_process` advances the sim at five
+ticks a second (`WATER_TICK_SECONDS`, at most eight ticks per frame). `tick_water` steps the sim
+and, for each changed cell, rebuilds just the affected chunk section — and any section across a
+seam or above/below — through `ChunkView.rebuild_section`, which replaces that section's mesh and
+collision in place. Each changed cell emits `block_changed`, so main's dirty flag and the autosave
+pick up flowing water, and because the sim writes through `WorldData.set_block`, flowing water is
+saved in the edit list like any other change and a water that dries back to air forgets its edit.
+A quiet sim has nothing queued and costs nothing per frame.
+
+## D102 — Water is translucent and its surface slopes smoothly
+
+**2026-12-30.** Technical call for S6, from Autumn's read of the first captures: water "looks like
+blue paint on the wall" and "the levels need to be smooth rather than jagged". Two changes:
+
+- **Translucency.** The shared `water` material gets `TRANSPARENCY_ALPHA` with albedo alpha 0.62
+  (the tile texture multiplied by it), so lake beds, cobble and the falling column read through
+  the water instead of as flat blue paint. Solid blocks under water still draw their faces
+  because water is not an opaque neighbour.
+- **Smooth surfaces.** Water heights are now per-face-corner: the surface at a corner is the
+  lowest water height among the up-to-four water cells sharing that corner at the same y (a
+  corner touching no other water keeps the cell's own height). The top face is a quad through the
+  four corner heights with its texture clipped to them, and a side face runs from the neighbour's
+  smoothed corner height (or zero against air) up to ours — so one level slopes into the next
+  instead of stepping in hard 1/8 slabs, and the higher and lower surfaces meet at the shared
+  edge with no wall between them. Faces against opaque blocks and equal-or-higher water stay
+  culled.
+
+## D103 — A falling cell keeps its full height at the landing so no gap opens
+
+**2026-12-30.** Fixes what Autumn saw in the waterfall capture: "on the block face that the water
+is landing on it looks like the water isn't rendering there". The landing cell (a flowing cell
+with water above) had its corners smoothed down to the level-1 pool surface around it, while its
+top face was skipped (water above) and the column's bottom face was culled (water below), so no
+surface was drawn at the landing cell and the basin floor showed through a hole. Now a cell with
+water above keeps its corner heights at full 1.0: it is not pulled down by the water spreading
+around it, so its side draws the band from the pool surface up to the column and meets the
+column's bottom with no gap. `chunk_mesher_test` checks the full-height side and the closing band
+on a landing cell.
+
+## D104 — S6 was accepted
+
+**2026-12-30.** Autumn's verdict on S6 after the translucent, smooth water and the landing fix:
+"u fixed it ! nice work" (with "that looks a lot better" on the look pass before it). Water flow
+ships as captured in `docs/CAPTURES.md`; the ladder moves to S7.
+
+## D105 — Water fixes from pi-review on PR #5
+
+**2026-12-30.** Fixes four findings on S6:
+
+- **A cell that cannot spread sideways no longer feeds its neighbours.** `WaterSim._strength_at`
+  now returns nothing when the cell has air or water below (it falls instead of spreading), so
+  digging the ground out from under a source makes the source fall and its old horizontal flow
+  recede instead of staying at level 1 for ever. `mark_dirty` also wakes a wider footprint — the
+  changed cell, its six face neighbours, and the level/diagonal cells that read a neighbour's
+  block beneath it — so the dependants of an undercut source are re-evaluated.
+- **Water resumes after a load.** `WorldData` emits `chunk_generated`; `World` listens and wakes
+  the water cells of any edits in a newly generated chunk, and `resume_water()` does the same for
+  a freshly restored edit list (called by `main.start_world`). A flow saved mid-tick settles on
+  load instead of staying frozen.
+- **Chunk corners rebuild the diagonal chunk.** Smoothed water corners read the diagonal cell, so
+  `_mark_section_dirty` and `World.set_block` now mark the 3×3 of chunk columns around a cell on
+  both seams (and the sections above and below at section seams), not just the four cardinals.
+- **Falling cells keep full height at a landing.** Already fixed in D103 before this review
+  arrived: a cell with water above keeps corner height 1.0 so its side closes the band down to
+  the pool surface.
+
+`water_sim_test` and `world_test` cover the undercut source, the wider wake footprint, the
+diagonal rebuild (through a `ChunkView.rebuilds` counter) and the resumed flow after loading and
+after a chunk regenerates.
+
+## D106 — Two more water fixes from pi-review on PR #5
+
+**2026-12-30.** Fixes the follow-up findings on S6:
+
+- **The wake footprint matches what the rules read.** A cell reads its own block and the blocks
+  above and below it, plus each horizontal neighbour's block and the blocks above and below that
+  neighbour — so the footprint is the cell, its six face neighbours, `(±1, ±1, 0)` and
+  `(0, ±1, ±1)`, not the horizontal diagonals `(±1, 0, ±1)` that no rule reads. A source feeding
+  a z-aligned channel now recedes when dug out from under, and `water_sim_test` covers that case
+  alongside the x-aligned one.
+- **Resuming never generates the save.** `resume_water()` wakes edits only in chunks that are
+  already loaded; unloaded edits wait for `chunk_generated` as their chunk streams in, so the
+  first water tick cannot pull every saved chunk in synchronously past the streaming budget.
+  `world_test` checks that resuming with no chunks loaded generates nothing, that streaming a
+  chunk with edits wakes the sim, that resuming wakes loaded chunks, and that regenerating a
+  chunk wakes it again.

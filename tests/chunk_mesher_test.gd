@@ -207,6 +207,71 @@ func _run() -> void:
 	_check("a 2×2 pond renders its top, sides and bottom only",
 		ChunkMesher.face_count(pond) == 16, "got %d" % ChunkMesher.face_count(pond))
 
+	# Water geometry (D100): lowered surface for flowing levels, full height for source/falling.
+	var level3 := Section.new()
+	level3.set_block(0, 0, 0, BlockTable.water_id(3))
+	var level3_faces: Array = ChunkMesher.collect(level3).get("water", [])
+	var top_y := _face_height(level3_faces, Vector3.UP)
+	_check("a flowing level 3 surface sits at 5/8", is_equal_approx(top_y, 0.625), "top y %f" % top_y)
+	var top_uv := _face_uv_max_v(level3)
+	_check("a lowered top face clips its texture to the height", is_equal_approx(top_uv, 0.625),
+		"max v %f" % top_uv)
+	var side_y := _side_top_height(level3_faces, Vector3(0, 0, 1))
+	_check("a flowing side stops at the lowered surface", is_equal_approx(side_y, 0.625),
+		"side top %f" % side_y)
+	var level5 := Section.new()
+	level5.set_block(0, 0, 0, BlockTable.water_id(5))
+	_check("level 5 is 3/8 tall",
+		is_equal_approx(_face_height(ChunkMesher.collect(level5).get("water", []), Vector3.UP), 0.375))
+
+	var falling := Section.new()
+	falling.set_block(0, 1, 0, BlockTable.water_id(1))
+	falling.set_block(0, 2, 0, BlockTable.WATER)
+	_check("a falling column is full height: ten faces for two stacked blocks",
+		ChunkMesher.face_count(falling) == 10, "got %d" % ChunkMesher.face_count(falling))
+	var falling_faces: Array = ChunkMesher.collect(falling).get("water", [])
+	var side_high := _side_top_height(falling_faces, Vector3(0, 0, 1))
+	_check("the falling cell's side reaches a full block", is_equal_approx(side_high, 2.0),
+		"side top %f" % side_high)
+
+	# A smooth slope (D102): a full source next to level 7 pulls its shared edge down to 1/8.
+	var step := Section.new()
+	step.set_block(0, 0, 0, BlockTable.WATER)
+	step.set_block(1, 0, 0, BlockTable.water_id(7))
+	var step_faces: Array = ChunkMesher.collect(step).get("water", [])
+	var high_corners := _corner_heights(step_faces, Vector3.UP)
+	_check("the shared edge of the higher block slopes down to the lower level",
+		_step_has_corner_at(high_corners, 1.0, 0.125), str(high_corners))
+	_check("the two surfaces meet with no wall between them",
+		not _has_face_at_plane(step_faces, Vector3(1, 0, 0), 1.0)
+		and not _has_face_at_plane(step_faces, Vector3(-1, 0, 0), 1.0))
+	var slope_faces := _find_sloped_top(step_faces)
+	_check("the higher top face is a sloped quad, not a flat slab", slope_faces,
+		str(high_corners))
+
+	# Where a falling column lands in a pool, the column stays full height and its side closes the
+	# gap down to the pool surface instead of leaving a hole on the landing block (D103).
+	var landing := Section.new()
+	landing.set_block(0, 2, 0, BlockTable.WATER)
+	landing.set_block(0, 1, 0, BlockTable.water_id(1))
+	landing.set_block(1, 1, 0, BlockTable.water_id(1))
+	var landing_faces: Array = ChunkMesher.collect(landing).get("water", [])
+	_check("a falling cell keeps its full height at the landing",
+		is_equal_approx(_side_top_height(landing_faces, Vector3(-1, 0, 0)), 2.0),
+		"side top %f" % _side_top_height(landing_faces, Vector3(-1, 0, 0)))
+	_check("a band closes the gap between the column and the pool surface",
+		_find_face(landing_faces, Vector3(1, 0, 0), 1.875, 2.0))
+	_check("the pool surface next to the landing stays at level 1's height",
+		_has_flat_top_at(landing_faces, 1.875))
+
+	var walled_water := Section.new()
+	walled_water.set_block(0, 0, 0, BlockTable.WATER)
+	walled_water.set_block(1, 0, 0, BlockTable.STONE)
+	var walled_faces: Array = ChunkMesher.collect(walled_water).get("water", [])
+	_check("water against an opaque wall draws no face on that side",
+		not _has_face_with_normal(walled_faces, Vector3(1, 0, 0))
+		and walled_faces.size() == 5, "%d faces" % walled_faces.size())
+
 	# A full but mixed section — stone under water, like a generated lake column — must still
 	# show its interior faces (pi-review on PR #3).
 	var lakebed := Section.new()
@@ -243,6 +308,136 @@ func _run() -> void:
 		"got %d" % _collision_faces(ChunkMesher.collision_mesh(walled_collision, all_stone)))
 
 	_finish()
+
+
+func _top_corner_at(faces: Array, x: float, y: float) -> bool:
+	for face in faces:
+		if face["normal"] != Vector3.UP:
+			continue
+		for corner: Vector3 in face["corners"]:
+			if is_equal_approx(corner.x, x) and is_equal_approx(corner.y, y):
+				return true
+	return false
+
+
+func _has_flat_top_at(faces: Array, y: float) -> bool:
+	for face in faces:
+		if face["normal"] != Vector3.UP:
+			continue
+		var corners: Array = face["corners"]
+		var flat := true
+		for corner: Vector3 in corners:
+			if not is_equal_approx(corner.y, y):
+				flat = false
+		if flat:
+			return true
+	return false
+
+
+func _corner_heights(faces: Array, normal: Vector3) -> Array:
+	var heights: Array = []
+	for face in faces:
+		if face["normal"] == normal:
+			for corner: Vector3 in face["corners"]:
+				heights.append(corner.y)
+			break
+	return heights
+
+
+func _step_has_corner_at(heights: Array, high: float, low: float) -> bool:
+	var has_high := false
+	var has_low := false
+	for height: float in heights:
+		if is_equal_approx(height, high):
+			has_high = true
+		if is_equal_approx(height, low):
+			has_low = true
+	return has_high and has_low
+
+
+func _find_sloped_top(faces: Array) -> bool:
+	for face in faces:
+		if face["normal"] != Vector3.UP:
+			continue
+		var corners: Array = face["corners"]
+		var low := 1e9
+		var high := -1e9
+		for corner: Vector3 in corners:
+			low = minf(low, corner.y)
+			high = maxf(high, corner.y)
+		if high - low > 0.01:
+			return true
+	return false
+
+
+func _face_height(faces: Array, normal: Vector3) -> float:
+	for face in faces:
+		if face["normal"] == normal:
+			var corners: Array = face["corners"]
+			var sum := 0.0
+			for corner: Vector3 in corners:
+				sum += corner.y
+			return sum / 4.0
+	return -1.0
+
+
+func _side_top_height(faces: Array, normal: Vector3) -> float:
+	for face in faces:
+		if face["normal"] == normal:
+			var corners: Array = face["corners"]
+			var high := -1e9
+			for corner: Vector3 in corners:
+				high = maxf(high, corner.y)
+			return high
+	return -1.0
+
+
+func _find_face(faces: Array, normal: Vector3, low_y: float, high_y: float) -> bool:
+	for face in faces:
+		if face["normal"] != normal:
+			continue
+		var corners: Array = face["corners"]
+		var low := 1e9
+		var high := -1e9
+		for corner: Vector3 in corners:
+			low = minf(low, corner.y)
+			high = maxf(high, corner.y)
+		if is_equal_approx(low, low_y) and is_equal_approx(high, high_y):
+			return true
+	return false
+
+
+func _has_face_at_plane(faces: Array, normal: Vector3, plane: float) -> bool:
+	for face in faces:
+		if face["normal"] != normal:
+			continue
+		var corners: Array = face["corners"]
+		var sum := 0.0
+		for corner: Vector3 in corners:
+			sum += corner.x if absf(normal.x) > 0.5 else corner.z
+		if is_equal_approx(sum / 4.0, plane):
+			return true
+	return false
+
+
+func _has_face_with_normal(faces: Array, normal: Vector3) -> bool:
+	for face in faces:
+		if face["normal"] == normal:
+			return true
+	return false
+
+
+func _face_uv_max_v(section: Section) -> float:
+	var mesh := ChunkMesher.build(section, _materials())
+	var best := 0.0
+	for surface in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(surface)
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+		for index in normals.size():
+			if normals[index].y > 0.99:
+				best = maxf(best, uvs[index].y)
+	return best
 
 
 func _surface_faces(mesh: ArrayMesh) -> int:

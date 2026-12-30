@@ -71,9 +71,9 @@ static func palette(query: String = "") -> Array[int]:
 	var needle := query.strip_edges().to_lower()
 	var result: Array[int] = []
 	for id in range(1, 256):
-		var block_name := BlockTable.name_of(id)
-		if block_name == "":
+		if not BlockTable.is_placeable(id):
 			continue
+		var block_name := BlockTable.name_of(id)
 		if needle == "" or block_name.find(needle) >= 0:
 			result.append(id)
 	result.sort_custom(func(a: int, b: int) -> bool:
