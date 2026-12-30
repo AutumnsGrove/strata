@@ -26,7 +26,7 @@ background_energy_multiplier = 1.0
 [node name="Main" type="Node3D"]
 script = ExtResource("1_main")
 
-[node name="World" type="WorldEnvironment" parent="."]
+[node name="Environment" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment_main")
 
 [node name="Sun" type="DirectionalLight3D" parent="."]
@@ -43,7 +43,7 @@ light_energy = 0.2
 script = ExtResource("4_daynight")
 sun = NodePath("../Sun")
 moon = NodePath("../Moon")
-world_environment = NodePath("../World")
+world_environment = NodePath("../Environment")
 start_time = 150.0
 sun_peak_energy = 1.4
 moon_peak_energy = 0.55

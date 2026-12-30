@@ -1,7 +1,7 @@
 extends SceneTree
 
-## S2: the main scene puts the demo chunk in a lit sky with a moving sun, a wired day/night
-## driver, and a first-person player standing on the chunk's surface at the origin.
+## S3: the main scene streams the seeded world in a lit sky with a moving sun, a wired day/night
+## driver, and a first-person player standing on the surface at the origin (D47, D70, D71).
 ##
 ## Run: godot --headless --path . --script res://tests/main_scene_test.gd
 
@@ -30,7 +30,7 @@ func _run() -> void:
 	await physics_frame
 	await physics_frame
 
-	var world := main.get_node_or_null("World") as WorldEnvironment
+	var world := main.get_node_or_null("Environment") as WorldEnvironment
 	_check("the scene has a WorldEnvironment", world != null)
 	if world != null and world.environment != null:
 		_check("the sky is the background", world.environment.background_mode == Environment.BG_SKY)
@@ -57,34 +57,93 @@ func _run() -> void:
 			driver.time >= driver.start_time - 0.01 and driver.time < driver.start_time + 5.0,
 			"time %f" % driver.time)
 
-	var chunk_view := main.get_node_or_null("Chunk") as ChunkView
-	_check("the scene has one chunk", chunk_view != null)
-	if chunk_view != null:
-		_check("the chunk sits at the origin", chunk_view.position.is_equal_approx(Vector3.ZERO))
-		_check("the chunk is the demo column", chunk_view.chunk != null and not chunk_view.chunk.is_empty())
-		_check("the chunk renders its sections",
-			not chunk_view.find_children("*", "MeshInstance3D", true, false).is_empty())
-		var body := chunk_view.get_node_or_null("Body") as StaticBody3D
-		_check("the chunk has collision", body != null and body.collision_layer == 1)
-		if body != null:
-			_check("the chunk collision covers its sections",
-				body.find_children("*", "CollisionShape3D", true, false).size()
-				== chunk_view.find_children("*", "MeshInstance3D", true, false).size())
+	var stream_world := main.get_node_or_null("World") as World
+	_check("the scene has a world", stream_world != null)
+	if stream_world != null:
+		_check("the world uses the default seed", stream_world.seed == 2, "seed %d" % stream_world.seed)
+		_check("the world streamed the chunks around spawn", stream_world.views.size() >= 9,
+			"got %d views" % stream_world.views.size())
+		var spawn_view := stream_world.view_at(Vector2i.ZERO)
+		_check("the spawn chunk is streamed in", spawn_view != null)
+		if spawn_view != null:
+			_check("the spawn chunk sits at the origin",
+				spawn_view.position.is_equal_approx(Vector3.ZERO))
+			_check("the spawn chunk renders its sections",
+				not spawn_view.find_children("*", "MeshInstance3D", true, false).is_empty())
+			var body := spawn_view.get_node_or_null("Body") as StaticBody3D
+			_check("the spawn chunk has collision", body != null and body.collision_layer == 1)
+			if body != null:
+				_check("the spawn chunk collision covers its rendered sections",
+					not body.find_children("*", "CollisionShape3D", true, false).is_empty())
+		_check("the spawn column is dry land",
+			not stream_world.data.gen.is_lake(0, 0)
+			and stream_world.data.gen.surface_block(0, 0) == BlockTable.GRASS)
 
 	var player := main.get_node_or_null("Player") as Player
 	_check("the scene has a player", player != null)
 	if player != null:
 		_check("the player starts first person", not player.third_person)
 		_check("the player starts on foot", not player.flying)
-		var spawn_y := float(DemoChunk.height_at(0, 0) + 1)
+		var spawn_y := float(stream_world.data.gen.height_at(0, 0) + 1) if stream_world != null else 0.0
 		_check("the player spawns on the surface at the origin",
 			absf(player.position.x - 0.5) < 0.01 and absf(player.position.z - 0.5) < 0.01
 			and absf(player.position.y - spawn_y) < 0.05,
 			"at %s" % player.position)
-		_check("the player is standing on the chunk", player.is_on_floor(),
+		_check("the player is standing on the world", player.is_on_floor(),
 			"y %f" % player.position.y)
+		_check("the player spawns facing the lake", is_equal_approx(player.yaw, main.SPAWN_YAW),
+			"yaw %f" % player.yaw)
 		var camera := player.get_node_or_null("CameraPivot/SpringArm/Camera") as Camera3D
 		_check("the player camera is current", camera != null and camera.current)
+
+	# The HUD and the break/place interaction are wired to the world and the player.
+	var hud := main.get_node_or_null("Hud") as Hud
+	_check("the scene has a HUD", hud != null)
+	var interaction := main.get_node_or_null("Interaction") as WorldInteraction
+	_check("the scene has a break/place interaction", interaction != null)
+	if hud != null and interaction != null and player != null and stream_world != null:
+		_check("the HUD shows nine slots", hud.slot_labels.size() == 9)
+		_check("the interaction is wired to the world", interaction.world == stream_world)
+		_check("the interaction aims through the player camera", interaction.camera == player.camera)
+		_check("the interaction keeps the player's space clear", interaction.body == player)
+		_check("the interaction places the hotbar's block", interaction.hotbar == hud.hotbar)
+		player.pitch = -player.pitch_limit
+		player.look(Vector2.ZERO)
+		var surface := stream_world.data.gen.height_at(0, 0)
+		var aimed := interaction.target()
+		_check("looking down targets the ground under the player",
+			aimed.get("block") == Vector3i(0, surface, 0), str(aimed))
+		_check("breaking the ground succeeds", interaction.break_targeted())
+		_check("the ground block is gone", stream_world.get_block(0, surface, 0) == BlockTable.AIR)
+		var below := interaction.target()
+		_check("the next target is the block under the hole",
+			below.get("block") == Vector3i(0, surface - 1, 0), str(below))
+		_check("placing fills the hole back in", interaction.place_selected())
+		_check("the placed block is the selected grass",
+			stream_world.get_block(0, surface, 0) == BlockTable.GRASS)
+
+	# The held-item preview hangs off the player camera and follows the hotbar.
+	var held := player.get_node_or_null("CameraPivot/SpringArm/Camera/HeldItem") as HeldItem
+	_check("the scene has a held-item preview", held != null)
+	if held != null and hud != null:
+		_check("the held item is wired to the hotbar", held.hotbar == hud.hotbar)
+		_check("the held item starts on the grass block",
+			held.mesh_instance != null and held.mesh_instance.mesh != null
+			and held.mesh_instance.visible)
+		hud.hotbar.select(3)
+		_check("the held item follows the selection",
+			held.mesh_instance != null and held.mesh_instance.mesh != null)
+		player.toggle_view()
+		await process_frame
+		await process_frame
+		_check("the held item hides in third person",
+			held.mesh_instance != null and not held.mesh_instance.visible)
+		player.toggle_view()
+		await process_frame
+		await process_frame
+		_check("the held item returns in first person",
+			held.mesh_instance != null and held.mesh_instance.visible)
+		hud.hotbar.select(0)
 
 	# Saving the window geometry on close round-trips through the injected settings path.
 	main.call("save_window_settings")

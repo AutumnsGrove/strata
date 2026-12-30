@@ -142,7 +142,60 @@ func _run() -> void:
 	await process_frame
 	_check("rebuilding clears the old section meshes",
 		demo_view.find_children("*", "MeshInstance3D", true, false).is_empty())
+
+	# An incremental build does one section per step and ends with the same result (D79).
+	demo_view.show_chunk(DemoChunk.build(Vector2i.ZERO))
+	demo_view.begin_build()
+	_check("an incremental build reports itself building", demo_view.is_building())
+	demo_view.build_step(0)
+	var after_one := demo_view.find_children("*", "MeshInstance3D", true, false).size()
+	_check("one step builds one section", after_one == 1 and demo_view.is_building(),
+		"after one step: %d meshes, building %s" % [after_one, demo_view.is_building()])
+	while demo_view.build_step(0):
+		pass
+	_check("the incremental build ends with every section",
+		demo_view.find_children("*", "MeshInstance3D", true, false).size() == 9)
+	_check("the incremental build finishes", not demo_view.is_building())
 	demo_view.queue_free()
+	await process_frame
+
+	# With a world attached, faces are culled across the column seam against the neighbour chunk.
+	var seam_world := WorldData.new(1)
+	var left := Chunk.new(Vector2i(0, 0))
+	left.set_block(15, 200, 0, BlockTable.STONE)
+	var right := Chunk.new(Vector2i(1, 0))
+	right.set_block(0, 200, 0, BlockTable.STONE)
+	seam_world.chunks[Vector2i(0, 0)] = left
+	seam_world.chunks[Vector2i(1, 0)] = right
+	var left_view := ChunkView.new()
+	left_view.show_chunk(left, seam_world)
+	root.add_child(left_view)
+	await process_frame
+	_check("the view culls faces against the neighbour chunk", _face_count(left_view) == 5,
+		"got %d" % _face_count(left_view))
+	_check("a solid neighbour still collides",
+		left_view.find_children("*", "CollisionShape3D", true, false).size() == 1)
+	left_view.queue_free()
+	await process_frame
+
+	# A uniform section buried under uniform opaque neighbours renders nothing at all.
+	var buried_world := WorldData.new(1)
+	var buried := buried_world.chunk_at(Vector2i(0, 0))
+	var buried_view := ChunkView.new()
+	buried_view.show_chunk(buried, buried_world)
+	root.add_child(buried_view)
+	await process_frame
+	var rendered := buried_view.find_children("*", "MeshInstance3D", true, false)
+	_check("buried uniform sections are skipped", rendered.size() < 9,
+		"rendered %d sections" % rendered.size())
+	var skipped := true
+	for node in rendered:
+		if (node as Node).name == "Section_2":
+			skipped = false
+	_check("section 2 underground renders no mesh", skipped)
+	_check("the skipped section has no collision shape either",
+		buried_view.find_children("Body/Section_2", "CollisionShape3D", false, false).is_empty())
+	buried_view.queue_free()
 	await process_frame
 
 	_finish()

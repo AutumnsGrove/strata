@@ -465,3 +465,223 @@ renders **9,056** faces: section 0 has 1,280 (sides and the exposed world-floor 
 section with air on all six sides; a full section walled in by opaque neighbours emits 0 faces, as
 the "walled in" test verifies. `chunk_view_test` now pins the demo chunk's rendered face count at
 9,056 so the recorded number cannot drift.
+
+## D66 — S3 scope: streaming pulled forward, hills with lakes and trees, full D29 hotbar
+
+**2026-12-30.** Autumn's calls for S3:
+
+- **Streaming is pulled forward.** S3 generates the D40 default radius of 8 chunks around the
+  player and loads and unloads chunks as they move. S5 ("Streaming") is absorbed into S3 and stops
+  being a separate rung; S4 (save/load) still stands on its own.
+- **Terrain is rolling hills, lakes and scattered trees.** Seeded hills around sea level 64,
+  water filling low basins, sand at the water's edge and a few simple trees on grass. Caves wait
+  for a later rung.
+- **Block picking is the full D29 hotbar.** Nine slots, keys 1–9 select, mouse wheel cycles, and
+  E opens a searchable palette that assigns a block to the current slot — with simple text labels
+  rather than the D37 pixel-art HUD, which still waits for survival.
+
+## D67 — The S3 generator: seeded hills, lakes and trees
+
+**2026-12-30.** Technical call for S3 (D18, D66). `WorldGen` is pure data over a seed: two
+`FastNoiseLite` fields — hills at amplitude 26 and frequency 0.008 around base height 68, detail at
+amplitude 3 and frequency 0.031 — give heights roughly 50–85 around sea level 64. Columns below
+sea level fill with water up to 64; sand covers the shore and lake bed (height ≤ 65) to depth 3,
+grass covers dry ground with three dirt under it, and stone runs to the world floor. Trees are
+placed by a hash per 5×5 cell (55% of cells) on dry grass only, 4–6 wood tall with the classic
+five-layer leaf canopy; wood wins over a neighbouring tree's leaves so overlapping canopies never
+hide a trunk. `generate_chunk` stamps trees rooted within leaf reach of the chunk, so a fixed seed
+generates byte-identical chunks regardless of order. Caves wait for a later rung (D66).
+
+## D68 — World data caches chunks and edits by world coordinate
+
+**2026-12-30.** Technical call for S3 (D6). `WorldData` wraps a `WorldGen` seed: chunks are
+generated on demand and cached by column position, and `get_block`/`set_block` take world
+coordinates (including negatives, mapping `-1` to local 15 of chunk `-1`). Break/place edits live
+in the cached chunk, so they persist while the chunk is loaded and are lost on unload until S4
+saves them. Out-of-range y reads air and writes are refused without generating a chunk.
+
+## D69 — Chunk generation and meshing are fast enough to stream
+
+**2026-12-30.** Technical call for S3 (D66 pulled streaming forward). The S2 numbers — 52 ms to
+generate a chunk and 456 ms to mesh its nine non-empty sections — could not fill an 8-chunk radius
+(289 columns). Changes:
+
+- **Generator** writes straight into each section's `PackedByteArray` and sets the section counts
+  afterwards (trees stamp from their own data, not a world lookup): 52 ms → ~6 ms per chunk.
+- **Mesher** reads flat tables indexed by block id, writes packed arrays directly, only walks the
+  boundary of a full section, and builds render and collision faces in one walk
+  (`build_with_collision`); `collect`/`face_count`/`build`/`collision_mesh` keep their meaning.
+- **View** shares the tile materials across all views, and skips a uniform section buried under
+  uniform opaque neighbours (render) or uniform solid neighbours (collision) in O(1) via
+  `Section.uniform_id()`, which is cached until the section changes.
+
+Measured on the M2 laptop: chunk generation ~6 ms, a chunk view rebuild ~20 ms (2–3 visible
+sections, ~2,300 faces — the buried stone sections are skipped), down from ~500 ms.
+
+## D70 — The world streams chunks in a view ring around the player
+
+**2026-12-30.** Technical call for S3 (D40, D66). `World` is the node that owns streaming. Views
+cover a circle of `view_distance` chunks (default 8, D40) around the player's column; data covers
+every view plus its four neighbours. A view is only built once its chunk and all four neighbour
+chunks exist as data, so its seams are always culled against real neighbours and never need
+rebuilding when a neighbour streams in. Moving recentres the ring: out-of-range views are freed
+and data beyond the neighbour ring is dropped. Streaming is budgeted per frame
+(`load_budget_ms`, 8 ms): each step generates one data chunk or builds one view, nearest first;
+`prime` loads the chunks under the player synchronously at spawn so nothing falls through, and
+`flush` finishes the queue for tests and captures. `World.set_block` changes the data and
+rebuilds the chunk's view plus any neighbour whose seam the block touches.
+
+## D71 — The main scene streams seed 2 and spawns on its surface
+
+**2026-12-30.** Technical call for S3 (D47, D70). `main.gd` exports `world_seed`, default 2: its
+spawn column is dry grass at height 68, with hills from 52 to 82 and lakes in view. It builds a
+`World` node named `World`, spawns the player at (0.5, height + 1, 0.5) — the surface at the
+origin, D47 — and primes a 2-chunk radius around them before the first physics frame; `_process`
+recentres streaming on the player. The scene's `WorldEnvironment` is renamed `Environment` so
+`World` is the streaming node. `DemoChunk` and `grass_block.tscn` stay as the S2/S1 contained
+proofs.
+
+## D72 — Break/place targets by a grid-walk raycast
+
+**2026-12-30.** Technical call for S3 (D29, D66). `VoxelRaycast.cast` walks the voxel grid
+(Amanatides & Woo) from the camera along its view direction and returns the first solid block, the
+face it entered through (pointing back at the ray), the empty voxel in front of that face, and the
+distance. It is pure math over a block lookup, so no physics bodies are involved and a headless
+test can aim it anywhere; non-solid water is passed through, and the reach is 6 blocks.
+
+## D73 — The hotbar and palette are pure state with a change signal
+
+**2026-12-30.** Technical call for S3 (D29, D66). `Hotbar` is pure state: nine slots, defaulting
+to grass, dirt, stone, cobble, sand, wood, leaves, water and one empty slot (air) to fill from the
+palette. `select(0..8)` picks a slot, `cycle(step)` wraps around the bar, `assign(block)` puts a
+real block (never air) in the current or named slot, and every change emits `changed` for the HUD
+to follow. `Hotbar.palette(query)` is the searchable list: every named block whose name contains
+the query (case-insensitive, trimmed), in name order.
+
+## D74 — Break on left click, place the selected block on right click
+
+**2026-12-30.** Technical call for S3 (D29, D72). `WorldInteraction` aims from the camera through
+`VoxelRaycast` (reach 6 blocks): left click breaks the targeted block, right click places the
+hotbar's selected block into the empty cell in front of the hit face. It refuses to place inside
+the player's own box (0.6 wide, 1.8 tall at the feet), refuses when aiming from inside a block
+(no face), and the empty hotbar slot (air) places nothing. Clicks only act while the mouse is
+captured, so the click that recaptures the mouse after Escape does not break a block.
+
+## D75 — The HUD is a text hotbar and a searchable palette
+
+**2026-12-30.** Technical call for S3 (D29, D66). `Hud` is a `CanvasLayer` built in code: a bottom
+bar of nine slot labels with the current slot marked ("▸ 3 stone"), keys 1–9 selecting and the
+mouse wheel cycling with wrap. `E` (the `open_palette` InputMap action, added to `project.godot`)
+opens a centred panel with a search field and one button per matching block; choosing a block
+assigns it to the current slot and closes the panel, Escape closes it, and number keys are ignored
+while it is open. Opening the palette releases the mouse and closing captures it again. Text
+labels on purpose — the D37 pixel-art HUD waits for survival.
+
+## D76 — The main scene wires the HUD and break/place together
+
+**2026-12-30.** Technical call for S3 (D74, D75). `main.gd` creates a `Hud` named `Hud` and a
+`WorldInteraction` named `Interaction`, wired to the streaming world, the player's camera, the
+player's body (for keeping its space clear) and the HUD's hotbar. The main scene test drives the
+whole chain: look straight down, break the surface block, target the block under the hole, place
+the selected block back into it.
+
+## D77 — S3 look and stream tuning
+
+**2026-12-30.** Technical calls for S3's look, from the first windowed captures:
+
+- **Trees are scattered, not a forest.** The 5×5-cell chance drops from 0.55 to 0.18: the first
+  vista shot showed the hills blanketed, and D18 asks for scattered trees.
+- **Lakes draw one clean surface.** Water keeps `opaque: false` (D56) but a water face against
+  another water block is culled, so a lake renders as its top, sides and bottom instead of six
+  faces per block with heavy overdraw.
+- **Spawn faces the lake.** Seed 2's lake is to the south-west of the origin, so the player
+  spawns looking that way (yaw 3π/4).
+- **Streaming cost, measured on the M2:** the full D40 radius is 197 views and 245 data chunks
+  (a circle of 8 chunks plus the neighbour ring). Filling it builds one view per frame, so the
+  first ~3 s run at about 19 fps while chunks stream in; the steady state afterwards is 60 fps at
+  1280×720. Splitting one view build across frames is the next optimisation if it feels rough.
+
+## D78 — S3's look was accepted, with a held-item preview and smoother streaming asked for
+
+**2026-12-30.** Autumn's verdict on the S3 look: "looks great! very interesting world." She asked
+for two follow-ups before the rung closes: a first-person held-item preview — a mini 3D block of
+the selected hotbar item in the corner of the view — and smoother streaming, because walking
+around during the captures was laggy (D77's one-chunk-per-frame build).
+
+## D79 — The mesher's interior skip applies only to uniform sections
+
+**2026-12-30.** Fixes a pi-review finding on PR #3 (supersedes the "only walks the boundary of a
+full section" shortcut in D69). Treating `count() == 4096` as "interior blocks can be skipped" is
+wrong for a full but mixed section: a generated lake column fills the y 48..63 section with stone
+below and water above, so every block is non-air but the interior lakebed's top faces still need
+drawing. The fast path now applies only when `Section.uniform_id()` is a single block that is
+opaque (for render) or solid (for collision), which `ChunkView` has already computed via
+`uniform_id()`. `chunk_mesher_test` builds a stone-under-water section and checks that all 256
+interior lakebed top faces appear in render and all 1,024 lakebed faces in collision.
+
+## D80 — Streaming builds a view a section at a time
+
+**2026-12-30.** Technical call for S3, after Autumn found walking around laggy (D78). Streaming
+used to build a whole chunk view in one frame (~35–50 ms with upload and physics shape creation),
+so every arriving chunk dropped a frame. Now `ChunkView.begin_build` queues the sections that show
+something and `build_step(budget)` builds them while the budget lasts; `World` keeps one view
+under construction and each frame spends up to `load_budget_ms` (6 ms) on one data chunk or a
+slice of a view build, and registers the view only when its last section is done. The view builds
+each section with `ChunkMesher.build_with_collision`, so render and collision come from one walk
+(fixing pi-review's second finding on PR #3). `rebuild()` stays synchronous for block edits,
+tests and `prime`. Measured on the M2 at 1280×720: initial warm-up 53 fps (was 19), and walking
+10 s at 5 m/s averages 56.5 fps with a worst frame of 47 ms while the full 197-view ring fills.
+
+## D81 — The held item is a miniature block in the lower-right corner
+
+**2026-12-30.** Technical call for S3 (D78). `HeldItem` hangs off the player camera and shows a
+miniature `BlockMesh` of the hotbar's selected block using the shared nearest-filtered tile
+materials: scale 0.15 at camera-local (0.62, −0.46, −0.9), tilted to show top and two sides, no
+shadow. It follows `hotbar.changed` (so palette assignment swaps it too), hides for the empty slot
+and in third person. The first version (0.2 at 0.34, −0.28, −0.62) was "a bit too much in the UI"
+by Autumn's read, so it moved further into the corner and shrank.
+
+## D82 — The held block is tucked into the corner at 0.207 scale
+
+**2026-12-30.** Autumn's tuning on D81: first "move it even further into the corner", then bump
+the size ~15% and another ~20%. The miniature block now sits at camera-local (0.94, −0.55, −0.9)
+with scale 0.207, so it reads as a hand at the bottom-right edge, partly off-screen, just above
+the hotbar.
+
+## D83 — Streaming fixes from pi-review on PR #3
+
+**2026-12-30.** Fixes three findings on the section-at-a-time streaming (D80):
+
+- **No synchronous build on add.** `ChunkView.build_on_ready` is false for streamed views, so
+  `add_child` does not run `rebuild()` before `begin_build()`; `_build_view` relies on `_ready`
+  and no longer calls `rebuild()` a second time. Streaming is actually incremental now.
+- **No duplicate view on recentre.** `_refresh` leaves `_building_pos` out of the rebuilt pending
+  list, so a recentre while a view is mid-build cannot queue it again and leak the first view.
+- **Edits reach a building view.** `_rebuild_at` rebuilds `_building_view` when the edited chunk
+  is the one under construction, so a block placed mid-build shows up in the finished mesh.
+
+`world_test` covers all three: a streamed view starts with no mesh sections, a nearby recentre
+keeps the build in flight without re-queuing it or leaving duplicate children, and an edit made
+while a chunk builds matches a synchronous reference build.
+
+## D84 — The held block ends up at 0.31 scale, turned toward the viewer
+
+**2026-12-30.** Autumn's tuning pass on the held-item preview (D81, D82): 50% bigger again, angled
+"more towards me" (the yaw sign flipped from +0.78 to −0.6 so the front face turns toward the
+centre of the view), then "a little more down and to the left". Final: scale 0.31 at camera-local
+(0.84, −0.56, −0.9), rotation (−0.35, −0.6, 0).
+
+## D85 — The held block shows a real corner: positive tilt, pulled back from the camera
+
+**2026-12-30.** Autumn's read on D84: "it doesn't even look 3d". Two causes: the negative x tilt
+turned the top face away from the viewer (so only the front read), and at z −0.9 the near corner
+was clipped by the right screen edge by perspective. Final: scale 0.31 at camera-local
+(0.78, −0.58, −1.1), rotation (0.28, −0.6, 0) — top, front and right faces all visible, fully in
+frame just above the hotbar.
+
+## D86 — The held block turns another 30° left
+
+**2026-12-30.** Autumn's last angle pass on the held item (D85): "it's still a bit flat looking,
+maybe it needs like 30 degrees to the left" — accepted as "that looks better". Rotation is now
+(0.32, −1.05, 0) at scale 0.31 and camera-local (0.78, −0.58, −1.1), showing the top, front and
+right faces clearly as a 3D block.

@@ -146,6 +146,24 @@ func _run() -> void:
 	_check("a mesh with no materials still has its surfaces", bare.get_surface_count() == 3,
 		"got %d" % bare.get_surface_count())
 
+	# One walk can build the render mesh and the collision mesh together (D69).
+	var together := ChunkMesher.build_with_collision(grass, _materials())
+	var render_alone := ChunkMesher.build(grass, _materials())
+	var collision_alone := ChunkMesher.collision_mesh(grass)
+	_check("the combined walk builds the same render mesh",
+		_surface_faces(together["render"]) == _surface_faces(render_alone)
+		and (together["render"] as ArrayMesh).get_surface_count()
+		== render_alone.get_surface_count())
+	_check("the combined walk builds the same collision mesh",
+		_collision_faces(together["collision"]) == _collision_faces(collision_alone))
+	var wet_section := Section.new()
+	wet_section.set_block(0, 0, 0, BlockTable.WATER)
+	var together_water := ChunkMesher.build_with_collision(wet_section, _materials())
+	_check("the combined walk still builds no collision surface for water",
+		_collision_faces(together_water["collision"]) == 0)
+	_check("the combined walk still renders water",
+		_surface_faces(together_water["render"]) == 6)
+
 	# Collision follows the solid flag (D57): water renders but does not collide.
 	var water := Section.new()
 	water.set_block(2, 2, 2, BlockTable.WATER)
@@ -177,6 +195,42 @@ func _run() -> void:
 		ChunkMesher.collision_mesh(shore)) == 6,
 		"got %d" % _collision_faces(ChunkMesher.collision_mesh(shore)))
 
+	var lake := Section.new()
+	lake.set_block(0, 0, 0, BlockTable.WATER)
+	lake.set_block(1, 0, 0, BlockTable.WATER)
+	_check("touching water blocks share no render face", ChunkMesher.face_count(lake) == 10,
+		"got %d" % ChunkMesher.face_count(lake))
+	var pond := Section.new()
+	for z in 2:
+		for x in 2:
+			pond.set_block(x, 0, z, BlockTable.WATER)
+	_check("a 2×2 pond renders its top, sides and bottom only",
+		ChunkMesher.face_count(pond) == 16, "got %d" % ChunkMesher.face_count(pond))
+
+	# A full but mixed section — stone under water, like a generated lake column — must still
+	# show its interior faces (pi-review on PR #3).
+	var lakebed := Section.new()
+	lakebed.fill(BlockTable.STONE)
+	for y in range(8, Section.SIZE):
+		for z in Section.SIZE:
+			for x in Section.SIZE:
+				lakebed.set_block(x, y, z, BlockTable.WATER)
+	_check("a stone-under-water section is full", lakebed.count() == Section.VOLUME)
+	_check("a stone-under-water section is mixed", lakebed.uniform_id() == -1)
+	var lake_faces := ChunkMesher.collect(lakebed)
+	var stone_top := 0
+	for face in lake_faces.get("stone", []):
+		var normal: Vector3 = face["normal"]
+		var corners: Array = face["corners"]
+		var centre: Vector3 = corners[0]
+		if normal == Vector3.UP and is_equal_approx(centre.y, 8.0):
+			stone_top += 1
+	_check("the lakebed's whole top face against water is rendered", stone_top == 256,
+		"got %d" % stone_top)
+	var lake_collision := ChunkMesher.collision_mesh(lakebed)
+	_check("the lakebed keeps its collision faces",
+		_collision_faces(lake_collision) == 1024, "got %d" % _collision_faces(lake_collision))
+
 	var leaf := Section.new()
 	leaf.set_block(0, 0, 0, BlockTable.LEAVES)
 	_check("leaves collide", _collision_faces(ChunkMesher.collision_mesh(leaf)) == 6,
@@ -189,6 +243,14 @@ func _run() -> void:
 		"got %d" % _collision_faces(ChunkMesher.collision_mesh(walled_collision, all_stone)))
 
 	_finish()
+
+
+func _surface_faces(mesh: ArrayMesh) -> int:
+	var total := 0
+	for surface in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(surface)
+		total += (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 4
+	return total
 
 
 func _collision_faces(mesh: ArrayMesh) -> int:
