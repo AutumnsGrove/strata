@@ -419,3 +419,21 @@ column and treats air past the column's x/z edges until S3 passes adjacent chunk
 of block (0, 0) — position (0.5, height + 1, 0.5), the centre of that block, the closest thing to
 D47's "x=0, z=0 on the surface" in a 16×16 column. The S1 `grass_block.tscn` scene and its test
 stay as the single-block proof (D48); the main scene no longer instances it.
+
+## D62 — S2 measured limits: chunk, faces, frame budget, test timeout
+
+**2026-12-29.** Technical call for S2, filling in the PLAN.md limits row with measurements on the
+M2 laptop (Godot 4.7.2 stable):
+
+- **Chunk dimensions:** 16×16 blocks footprint, 384 tall (24 sections of 16³) — D46 and D55.
+- **Faces per chunk:** the demo chunk renders 9 non-empty sections and 12,950 faces: 1,536 per
+  full section (sections 0–6), 1,592 for section 7 and 606 for section 8 where the hill breaks the
+  surface. A full section culled against opaque neighbours is 1,536 faces (6 × 256 boundary quads).
+- **Build cost:** chunk data 33 ms, meshing 0.51 s headless for the 9 sections (about 56 ms per
+  section). That is a load-time cost now; S5 streaming will have to stay inside a frame or move off
+  the main thread.
+- **Frame budget:** 60 fps, vsync-capped, at 1280×720 on Apple M2 — 60 warm-up frames in 0.98 s
+  (61 fps) with 16.7 ms per frame. The chunk is built once at load, so the steady state is a
+  handful of draw calls.
+- **Headless test timeout:** 60 s per test, enforced by `timeout 60` in `make test`
+  (`TEST_TIMEOUT`), so a script error that never reaches `quit()` fails instead of hanging.

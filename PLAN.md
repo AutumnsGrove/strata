@@ -21,8 +21,8 @@ lines are answered "none" on purpose (D3); the repo lines still apply.
 - Models/providers: none at runtime. `gda` (local dev tool) and pi-review (CI reader) are the only
   models anywhere near the project, and neither is part of the game.
 - Irreversible actions in the UI: none at S0. Reset world confirms once a world exists.
-- Limits: set with the first chunk work (S2): chunk dimensions, view distance, frame budget, test-run
-  timeout. Nothing to measure yet.
+- Limits: set with the first chunk work (S2) — chunk dimensions, faces per chunk, frame budget and
+test timeout measured in D62; view distance stays D40's 8 chunks.
 - Mockups: none; it is 3D first.
 - Meridian: none.
 - Installable app: no.
@@ -61,7 +61,7 @@ verdict.
 |---|---|---|
 | S0 Skeleton and rules | Repo, docs, rules, a Godot project that boots headless, and a green `make check` | **done** |
 | S1 One textured block | Classic earth tiles from text grids in a lit 3D scene with a moving sun; first person with a third-person toggle and a fly switch; first contact with the texture pipeline, camera and light (D7, D10, D14, D15, D17, D19) | **done** |
-| S2 One chunk | Chunk data and meshing with hidden faces culled; one chunk you can stand on; headless tests over known data | next |
+| S2 One chunk | Chunk data and meshing with hidden faces culled; one chunk you can stand on; headless tests over known data | captured, awaiting verdict |
 | S3 A world that connects | Seeded generation over several chunks around the player, clean seams, break/place by voxel raycast; fixed seeds as contained test worlds | planned |
 | S4 Put it away | Save and load a world: world to bytes and back, round-trip headless test | planned |
 | S5 Streaming | Load and unload chunks around the player; a fixed arena as the test world | planned |
@@ -106,5 +106,5 @@ Technical calls (chunk dimensions, save format, block size) are made in code and
 |---|---|
 | S0 Skeleton and rules | done — `make check` green, boot test 5/5 |
 | S1 One textured block | done — `make check` green, four shots in `docs/CAPTURES.md`, Autumn's verdict in D54 |
-| S2 One chunk | next |
+| S2 One chunk | captured, awaiting verdict |
 | S3–S8 | planned, order open |
