@@ -548,3 +548,12 @@ proofs.
 face it entered through (pointing back at the ray), the empty voxel in front of that face, and the
 distance. It is pure math over a block lookup, so no physics bodies are involved and a headless
 test can aim it anywhere; non-solid water is passed through, and the reach is 6 blocks.
+
+## D73 — The hotbar and palette are pure state with a change signal
+
+**2026-12-30.** Technical call for S3 (D29, D66). `Hotbar` is pure state: nine slots, defaulting
+to grass, dirt, stone, cobble, sand, wood, leaves, water and one empty slot (air) to fill from the
+palette. `select(0..8)` picks a slot, `cycle(step)` wraps around the bar, `assign(block)` puts a
+real block (never air) in the current or named slot, and every change emits `changed` for the HUD
+to follow. `Hotbar.palette(query)` is the searchable list: every named block whose name contains
+the query (case-insensitive, trimmed), in name order.
