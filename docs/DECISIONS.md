@@ -685,3 +685,17 @@ frame just above the hotbar.
 maybe it needs like 30 degrees to the left" — accepted as "that looks better". Rotation is now
 (0.32, −1.05, 0) at scale 0.31 and camera-local (0.78, −0.58, −1.1), showing the top, front and
 right faces clearly as a 3D block.
+
+## D87 — S4 scope: the full D28 world list, seed plus edits, autosave every 30 s
+
+**2026-12-30.** Autumn's calls for S4:
+
+- **The full D28 world list now.** A world list screen creates a world (name, seed, terrain style,
+  mode, keep inventory), loads one or deletes one; autosave and save on quit; one world folder
+  under `user://worlds/` per world. Options that depend on later rungs — the cliffs & floating
+  islands terrain style and survival mode — are shown disabled as "later" rather than faked;
+  keep inventory is stored in the world record for D25.
+- **A save is the seed plus the edit list.** The save records the seed and every block the player
+  changed; loading regenerates the terrain and replays the edits (D6: terrain stays regenerable).
+- **Autosave runs on quit and every 30 seconds** while playing, and only writes when something
+  changed.
