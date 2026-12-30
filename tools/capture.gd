@@ -86,6 +86,15 @@ func _run() -> void:
 	hud.close_palette()
 	await _settle()
 
+	# Held item: first person with cobble in hand, the mini block in the lower-right corner.
+	_fly_to(player, Vector3(0.5, float(spawn_height + 1), 0.5))
+	_aim_at(player, Vector3(-14.0, 66.0, 14.0))
+	hud.hotbar.select(3)
+	world.update_around(player.global_position)
+	world.flush()
+	await _settle()
+	await _capture("s3-held.png")
+
 	# Night over the same spawn view.
 	_teleport(player, world, Vector3(0.5, float(spawn_height + 2), 0.5), Vector3(14.0, 66.0, 14.0))
 	day_night.time = NIGHT_TIME

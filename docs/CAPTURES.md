@@ -46,9 +46,10 @@ built by the capture script; it is not in the scene.
 
 Command: `godot --path . --script res://tools/capture.gd` (windowed, bounded — quits after the last
 shot). Also checked: `make check` green, `make validate` valid and clean. Seed 2, view distance 8
-(D40): 197 views and 245 data chunks once streamed in. Warm-up was 60 frames in 3.13 s (19 fps)
-while the ring filled; the steady state after it is 60 fps. The cobble/wood/sand stack in
-`s3-edit.png` is placed by the capture script through `World.set_block`.
+(D40): 197 views and 245 data chunks once streamed in. Re-captured after D80/D81: warm-up 60 frames
+in 1.18 s (51 fps) with views built a section at a time, and walking 10 s at 5 m/s averaged 56.5 fps
+with a worst frame of 47 ms. The cobble/wood/sand stack in `s3-edit.png` is placed by the capture
+script through `World.set_block`.
 
 | Shot | What it shows |
 |---|---|
@@ -58,6 +59,8 @@ while the ring filled; the steady state after it is 60 fps. The cobble/wood/sand
 | `s3-tree.png` | The hillside above the lake: scattered trees with brown trunks and dark green canopies, stepped grass and dirt terraces, sand shore and water with small islands on the right. |
 | `s3-edit.png` | Edits in the world: a hole broken into the hillside and a cobble-and-wood stack with a sand block placed beside spawn; the hotbar shows slot 4 (cobble) selected. |
 | `s3-palette.png` | The palette open over the same view: "Block palette — Esc to close", the search field with "sto", a single "stone" button, and the hotbar behind it. |
+| `s3-held.png` | First person with cobble selected: the held-item preview, a small cobble cube in the lower-right corner just above the hotbar, tilted to show its top and two sides. |
 | `s3-night.png` | The same hills at midnight: dark blue sky, greens and browns still readable under moon and night ambient light, the placed stack visible. |
 
-**Verdict:** awaiting Autumn.
+**Verdict (2026-12-30, D78):** "looks great! very interesting world." — accepted, with the
+held-item preview (D81) and smoother streaming (D80) added on her ask and re-captured.
