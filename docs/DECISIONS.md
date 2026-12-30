@@ -557,3 +557,12 @@ palette. `select(0..8)` picks a slot, `cycle(step)` wraps around the bar, `assig
 real block (never air) in the current or named slot, and every change emits `changed` for the HUD
 to follow. `Hotbar.palette(query)` is the searchable list: every named block whose name contains
 the query (case-insensitive, trimmed), in name order.
+
+## D74 — Break on left click, place the selected block on right click
+
+**2026-12-30.** Technical call for S3 (D29, D72). `WorldInteraction` aims from the camera through
+`VoxelRaycast` (reach 6 blocks): left click breaks the targeted block, right click places the
+hotbar's selected block into the empty cell in front of the hit face. It refuses to place inside
+the player's own box (0.6 wide, 1.8 tall at the feet), refuses when aiming from inside a block
+(no face), and the empty hotbar slot (air) places nothing. Clicks only act while the mouse is
+captured, so the click that recaptures the mouse after Escape does not break a block.
