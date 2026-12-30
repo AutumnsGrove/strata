@@ -517,3 +517,16 @@ generate a chunk and 456 ms to mesh its nine non-empty sections — could not fi
 
 Measured on the M2 laptop: chunk generation ~6 ms, a chunk view rebuild ~20 ms (2–3 visible
 sections, ~2,300 faces — the buried stone sections are skipped), down from ~500 ms.
+
+## D70 — The world streams chunks in a view ring around the player
+
+**2026-12-30.** Technical call for S3 (D40, D66). `World` is the node that owns streaming. Views
+cover a circle of `view_distance` chunks (default 8, D40) around the player's column; data covers
+every view plus its four neighbours. A view is only built once its chunk and all four neighbour
+chunks exist as data, so its seams are always culled against real neighbours and never need
+rebuilding when a neighbour streams in. Moving recentres the ring: out-of-range views are freed
+and data beyond the neighbour ring is dropped. Streaming is budgeted per frame
+(`load_budget_ms`, 8 ms): each step generates one data chunk or builds one view, nearest first;
+`prime` loads the chunks under the player synchronously at spawn so nothing falls through, and
+`flush` finishes the queue for tests and captures. `World.set_block` changes the data and
+rebuilds the chunk's view plus any neighbour whose seam the block touches.

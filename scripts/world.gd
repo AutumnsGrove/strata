@@ -1,0 +1,215 @@
+class_name World
+extends Node3D
+
+## S3: streams chunks around the player (D40, D66, D70). `WorldData` holds the pure data and the
+## generated chunks; this node owns a `ChunkView` per chunk inside `view_distance` chunks of the
+## player (the D40 default is 8) and unloads what falls outside. Data is kept for every view and
+## its four neighbours, so a view is only ever meshed with its seams already available and never
+## needs rebuilding when a neighbour streams in.
+##
+## Streaming is budgeted per frame: each step either generates one data chunk or builds one view,
+## and `_process` keeps taking steps while `load_budget_ms` has not run out. `prime` loads the
+## ground under the player synchronously so nothing falls through at spawn, and `flush` finishes
+## the queue for tests and captures.
+
+const NEIGHBOURS: Array[Vector2i] = [
+	Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1),
+]
+
+@export var seed: int = 0
+@export var view_distance: int = 8
+@export var load_budget_ms: float = 8.0
+
+var data: WorldData
+var views: Dictionary = {}
+var pending: Array[Vector2i] = []
+var center := Vector2i(999999, 999999)
+var _view_set: Dictionary = {}
+var _data_set: Dictionary = {}
+
+
+func _ready() -> void:
+	if data == null:
+		data = WorldData.new(seed)
+
+
+## Point the world at a seed (before or after entering the tree).
+func setup(world_seed: int, distance: int = 8) -> void:
+	seed = world_seed
+	view_distance = distance
+	data = WorldData.new(world_seed)
+	for view in views.values():
+		(view as Node).queue_free()
+	views.clear()
+	pending.clear()
+	center = Vector2i(999999, 999999)
+	_view_set.clear()
+	_data_set.clear()
+
+
+## The chunk column containing a world position.
+static func chunk_of(position: Vector3) -> Vector2i:
+	return Vector2i(floori(position.x / Section.SIZE), floori(position.z / Section.SIZE))
+
+
+## Recentre the streamed world on the player and queue whatever is missing.
+func update_around(position: Vector3) -> void:
+	var next := chunk_of(position)
+	if next == center:
+		return
+	center = next
+	_refresh()
+
+
+## Load everything within `radius` chunks of the player synchronously, for spawn and tests.
+func prime(position: Vector3, radius: int = 2) -> void:
+	update_around(position)
+	var near: Array[Vector2i] = []
+	for offset in _circle(radius):
+		near.append(center + offset)
+	near.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return _distance(a) < _distance(b))
+	for position_chunk in near:
+		_ensure_data(position_chunk)
+		if not views.has(position_chunk):
+			_build_view(position_chunk)
+		pending.erase(position_chunk)
+
+
+## Finish every queued load synchronously (tests and captures; the game streams in `_process`).
+func flush() -> void:
+	while _step():
+		pass
+
+
+func _process(_delta: float) -> void:
+	if pending.is_empty() or load_budget_ms <= 0.0:
+		return
+	var deadline := Time.get_ticks_usec() + int(load_budget_ms * 1000.0)
+	while Time.get_ticks_usec() < deadline:
+		if not _step():
+			break
+
+
+## Take one streaming step: generate one missing data chunk, or build one ready view.
+func _step() -> bool:
+	if pending.is_empty():
+		return false
+	var position_chunk := pending[0]
+	if not _ensure_data(position_chunk):
+		return true
+	_build_view(position_chunk)
+	pending.pop_front()
+	return true
+
+
+func _refresh() -> void:
+	var radius := view_distance
+	_view_set.clear()
+	for offset in _circle(radius):
+		_view_set[center + offset] = true
+	_data_set.clear()
+	for key in _view_set:
+		var position_chunk: Vector2i = key
+		_data_set[position_chunk] = true
+		for neighbour in NEIGHBOURS:
+			_data_set[position_chunk + neighbour] = true
+	for position_chunk in views.keys():
+		if not _view_set.has(position_chunk):
+			var view: Node = views[position_chunk]
+			remove_child(view)
+			view.queue_free()
+			views.erase(position_chunk)
+	for position_chunk in data.chunks.keys():
+		if not _data_set.has(position_chunk):
+			data.unload_chunk(position_chunk)
+	pending.clear()
+	for key in _view_set:
+		var position_chunk: Vector2i = key
+		if not views.has(position_chunk):
+			pending.append(position_chunk)
+	pending.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		var da := _distance(a)
+		var db := _distance(b)
+		if da != db:
+			return da < db
+		if a.x != b.x:
+			return a.x < b.x
+		return a.y < b.y)
+
+
+## The offsets inside a circle of `radius` chunks, including the centre.
+func _circle(radius: int) -> Array[Vector2i]:
+	var offsets: Array[Vector2i] = []
+	for dz in range(-radius, radius + 1):
+		for dx in range(-radius, radius + 1):
+			if dx * dx + dz * dz <= radius * radius:
+				offsets.append(Vector2i(dx, dz))
+	return offsets
+
+
+func _distance(position_chunk: Vector2i) -> int:
+	var dx := position_chunk.x - center.x
+	var dz := position_chunk.y - center.y
+	return dx * dx + dz * dz
+
+
+## Generate the chunk and its four neighbours if they are missing. True when all five exist.
+func _ensure_data(position_chunk: Vector2i) -> bool:
+	for candidate in [position_chunk, position_chunk + NEIGHBOURS[0],
+			position_chunk + NEIGHBOURS[1], position_chunk + NEIGHBOURS[2],
+			position_chunk + NEIGHBOURS[3]]:
+		var chunk_position: Vector2i = candidate
+		if not data.has_chunk(chunk_position):
+			data.chunk_at(chunk_position)
+			return data.has_chunk(position_chunk) and _data_ready(position_chunk)
+	return true
+
+
+func _data_ready(position_chunk: Vector2i) -> bool:
+	if not data.has_chunk(position_chunk):
+		return false
+	for neighbour in NEIGHBOURS:
+		if not data.has_chunk(position_chunk + neighbour):
+			return false
+	return true
+
+
+func _build_view(position_chunk: Vector2i) -> void:
+	var view := ChunkView.new()
+	view.name = "Chunk_%d_%d" % [position_chunk.x, position_chunk.y]
+	view.show_chunk(data.chunk_at(position_chunk), data)
+	add_child(view)
+	views[position_chunk] = view
+
+
+func view_at(position_chunk: Vector2i) -> ChunkView:
+	return views.get(position_chunk) as ChunkView
+
+
+func get_block(x: int, y: int, z: int) -> int:
+	return data.get_block(x, y, z)
+
+
+## Change a block and rebuild the views whose seams or sections it touches (D68).
+func set_block(x: int, y: int, z: int, id: int) -> bool:
+	if not data.set_block(x, y, z, id):
+		return false
+	var position_chunk := WorldData.chunk_position_of(x, z)
+	_rebuild_at(position_chunk)
+	var local_x := WorldData.local_x(x)
+	var local_z := WorldData.local_x(z)
+	if local_x == 0:
+		_rebuild_at(position_chunk + Vector2i(-1, 0))
+	elif local_x == Section.SIZE - 1:
+		_rebuild_at(position_chunk + Vector2i(1, 0))
+	if local_z == 0:
+		_rebuild_at(position_chunk + Vector2i(0, -1))
+	elif local_z == Section.SIZE - 1:
+		_rebuild_at(position_chunk + Vector2i(0, 1))
+	return true
+
+
+func _rebuild_at(position_chunk: Vector2i) -> void:
+	var view := view_at(position_chunk)
+	if view != null:
+		view.rebuild()

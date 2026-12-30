@@ -1,0 +1,146 @@
+extends SceneTree
+
+## S3: the world streams chunks around the player (D66, D70). Views exist within view_distance
+## chunks, data covers every view plus its four neighbours, a move unloads what falls out and
+## queues what is new, and a block change rebuilds the chunk and any neighbour whose seam it
+## touches.
+##
+## Run: godot --headless --path . --script res://tests/world_test.gd
+
+var _passed := 0
+var _failed := 0
+
+
+func _init() -> void:
+	call_deferred("_run")
+
+
+func _run() -> void:
+	_check("a world position maps to its chunk column",
+		World.chunk_of(Vector3(0.5, 70.0, 0.5)) == Vector2i(0, 0)
+		and World.chunk_of(Vector3(16.0, 70.0, -1.0)) == Vector2i(1, -1)
+		and World.chunk_of(Vector3(-0.1, 70.0, 8.0)) == Vector2i(-1, 0))
+
+	var world := World.new()
+	world.setup(1, 2)
+	world.load_budget_ms = 0.0
+	root.add_child(world)
+	await process_frame
+	_check("a world starts with no views or data", world.views.is_empty() and world.data.chunks.is_empty())
+
+	var spawn := Vector3(8.0, 70.0, 8.0)
+	world.update_around(spawn)
+	_check("recentring queues the view ring", world.center == Vector2i(0, 0) and world.pending.size() == 13,
+		"pending %d" % world.pending.size())
+	_check("recentring alone builds nothing yet", world.views.is_empty())
+
+	world.prime(spawn, 1)
+	_check("priming loads the ground under the player", world.views.has(Vector2i(0, 0)))
+	var spawn_view := world.view_at(Vector2i(0, 0))
+	_check("the spawn chunk view is in the tree", spawn_view != null and spawn_view.is_inside_tree())
+	_check("the spawn chunk has collision",
+		spawn_view != null and not spawn_view.find_children("*", "CollisionShape3D", true, false).is_empty())
+
+	world.flush()
+	_check("the full ring is streamed in", world.views.size() == 13, "got %d" % world.views.size())
+	_check("no work is left pending", world.pending.is_empty())
+	var neighbours_present := true
+	for position_chunk in world.views.keys():
+		for neighbour in World.NEIGHBOURS:
+			if not world.data.has_chunk(position_chunk + neighbour):
+				neighbours_present = false
+	_check("every view has its four neighbour chunks as data", neighbours_present)
+	_check("data keeps a ring beyond the views", world.data.chunks.size() > world.views.size(),
+		"data %d, views %d" % [world.data.chunks.size(), world.views.size()])
+	var all_render := true
+	for view in world.views.values():
+		if (view as ChunkView).find_children("*", "MeshInstance3D", true, false).is_empty():
+			all_render = false
+	_check("every streamed view renders something", all_render)
+
+	# Seam culling: the view with a world draws fewer faces than the same chunk without one.
+	var chunk := world.data.chunk_at(Vector2i(0, 0))
+	var with_world := _face_count(spawn_view)
+	var alone := ChunkView.new()
+	alone.show_chunk(chunk, null)
+	root.add_child(alone)
+	await process_frame
+	var without_world := _face_count(alone)
+	_check("seam faces are culled against neighbouring chunks", with_world < without_world,
+		"with world %d, alone %d" % [with_world, without_world])
+	alone.queue_free()
+	await process_frame
+
+	# A move recentres: old views unload immediately, new ones stream in.
+	world.update_around(Vector3(3.0 * 16.0 + 8.0, 70.0, 8.0))
+	_check("moving recentres the world", world.center == Vector2i(3, 0))
+	_check("moving unloads views that fell out of range", not world.views.has(Vector2i(0, 0)))
+	_check("moving drops data beyond the neighbour ring",
+		not world.data.has_chunk(Vector2i(-2, 0)) and not world.data.has_chunk(Vector2i(0, -2)))
+	_check("moving queues the new ring", not world.pending.is_empty())
+	world.flush()
+	_check("the new ring is streamed in", world.views.size() == 13, "got %d" % world.views.size())
+	_check("the new ring keeps its neighbour data",
+		world.data.chunks.size() > world.views.size())
+	_check("the spawn chunk stayed unloaded", not world.views.has(Vector2i(0, 0)))
+
+	# One streaming step does one item of work.
+	world.update_around(Vector3(8.0 * 16.0 + 8.0, 70.0, 8.0))
+	var before_views := world.views.size()
+	var before_data := world.data.chunks.size()
+	_check("a step reports work done", world._step())
+	_check("one step does one item of work",
+		world.views.size() + world.data.chunks.size() > before_views + before_data
+		and world.views.size() <= before_views + 1)
+	world.flush()
+
+	# A block placed on a chunk seam rebuilds both chunks and culls the shared face.
+	var seam_x := 8 * 16 - 1
+	var seam_z := 8
+	var left_view := world.view_at(Vector2i(7, 0))
+	var right_view := world.view_at(Vector2i(8, 0))
+	_check("both seam chunks are loaded", left_view != null and right_view != null)
+	if left_view != null and right_view != null:
+		var before := _face_count(left_view) + _face_count(right_view)
+		_check("placing a block on the seam succeeds", world.set_block(seam_x, 200, seam_z, BlockTable.STONE))
+		_check("the block reads back", world.get_block(seam_x, 200, seam_z) == BlockTable.STONE)
+		_check("placing the neighbour block succeeds",
+			world.set_block(seam_x + 1, 200, seam_z, BlockTable.STONE))
+		var added := _face_count(left_view) + _face_count(right_view) - before
+		_check("two blocks across a seam add ten faces, not twelve", added == 10, "added %d" % added)
+		world.set_block(seam_x, 200, seam_z, BlockTable.AIR)
+		world.set_block(seam_x + 1, 200, seam_z, BlockTable.AIR)
+		_check("breaking both blocks restores the face count",
+			_face_count(left_view) + _face_count(right_view) == before)
+	_check("a write below the world is refused",
+		not world.set_block(0, Chunk.MIN_Y - 1, 0, BlockTable.STONE))
+
+	world.queue_free()
+	await process_frame
+	_finish()
+
+
+func _face_count(view: ChunkView) -> int:
+	var total := 0
+	for node in view.find_children("*", "MeshInstance3D", true, false):
+		var mesh := (node as MeshInstance3D).mesh as ArrayMesh
+		if mesh == null:
+			continue
+		for surface in mesh.get_surface_count():
+			var arrays := mesh.surface_get_arrays(surface)
+			total += (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 4
+	return total
+
+
+func _finish() -> void:
+	print("world_test: %d passed, %d failed" % [_passed, _failed])
+	quit(1 if _failed > 0 else 0)
+
+
+func _check(label: String, ok: bool, detail: String = "") -> void:
+	if ok:
+		_passed += 1
+		print("  ok   %s" % label)
+	else:
+		_failed += 1
+		print("  FAIL %s%s" % [label, (" (" + detail + ")") if detail != "" else ""])
