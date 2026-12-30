@@ -600,3 +600,10 @@ the selected block back into it.
   (a circle of 8 chunks plus the neighbour ring). Filling it builds one view per frame, so the
   first ~3 s run at about 19 fps while chunks stream in; the steady state afterwards is 60 fps at
   1280×720. Splitting one view build across frames is the next optimisation if it feels rough.
+
+## D78 — S3's look was accepted, with a held-item preview and smoother streaming asked for
+
+**2026-12-30.** Autumn's verdict on the S3 look: "looks great! very interesting world." She asked
+for two follow-ups before the rung closes: a first-person held-item preview — a mini 3D block of
+the selected hotbar item in the corner of the view — and smoother streaming, because walking
+around during the captures was laggy (D77's one-chunk-per-frame build).
