@@ -105,7 +105,7 @@ func start_world(chosen: Dictionary) -> void:
 
 ## D47: the surface at the origin, whatever the seed puts there.
 func spawn_position() -> Vector3:
-	var height := world.data.gen.height_at(0, 0)
+	var height: int = world.data.gen.height_at(0, 0)
 	return Vector3(0.5, float(height + 1), 0.5)
 
 

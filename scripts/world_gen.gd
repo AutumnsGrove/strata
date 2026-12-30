@@ -1,5 +1,5 @@
 class_name WorldGen
-extends RefCounted
+extends TerrainGen
 
 ## S3: the seeded terrain generator (D6, D11, D66). Pure data — no node, no tree, no wall clock —
 ## so a fixed seed is a contained test world and the same seed always produces the same blocks.
@@ -24,7 +24,6 @@ const TRUNK_MIN := 4
 const TRUNK_MAX := 6
 const LEAF_REACH := 2
 
-var seed: int
 var _hills := FastNoiseLite.new()
 var _detail := FastNoiseLite.new()
 
