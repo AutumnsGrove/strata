@@ -57,7 +57,7 @@ func _run() -> void:
 	_press_key(hud, KEY_E)
 	_check("E opens the palette", hud.palette_open)
 	_check("the palette is visible", hud.palette_center.visible)
-	_check("the open palette lists every block", hud.palette_buttons.size() == 8,
+	_check("the open palette lists every block", hud.palette_buttons.size() == 11,
 		"got %d" % hud.palette_buttons.size())
 	hud.search_field.text = "sto"
 	hud._refresh_palette()
@@ -77,7 +77,7 @@ func _run() -> void:
 	_check("a search with no matches shows no buttons", hud.palette_buttons.is_empty())
 	hud.search_field.text = ""
 	hud._refresh_palette()
-	_check("clearing the search shows every block again", hud.palette_buttons.size() == 8)
+	_check("clearing the search shows every block again", hud.palette_buttons.size() == 11)
 	_press_key(hud, KEY_ESCAPE)
 	_check("Escape closes the palette", not hud.palette_open)
 	_check("the palette is hidden again", not hud.palette_center.visible)

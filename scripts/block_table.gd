@@ -18,6 +18,12 @@ const WATER := 8
 ## carried by "water above" rather than by an id.
 const WATER_1 := 9
 const WATER_7 := 15
+## S7's dark dimension blocks (D107): the portal frame is dark brick and/or dark metal, the
+## portal block is what ignition fills the frame's inside with, and the machine is ruin salvage.
+const DARK_BRICK := 16
+const DARK_METAL := 17
+const PORTAL := 18
+const MACHINE := 19
 
 const TOP := 0
 const SIDE := 1
@@ -46,6 +52,14 @@ const _RECORDS := {
 		"opaque": false, "solid": true},
 	WATER: {"name": "water", "top": "water", "side": "water", "bottom": "water",
 		"opaque": false, "solid": false},
+	DARK_BRICK: {"name": "dark brick", "top": "dark_brick", "side": "dark_brick",
+		"bottom": "dark_brick", "opaque": true, "solid": true},
+	DARK_METAL: {"name": "dark metal", "top": "dark_metal", "side": "dark_metal",
+		"bottom": "dark_metal", "opaque": true, "solid": true},
+	PORTAL: {"name": "portal", "top": "portal", "side": "portal", "bottom": "portal",
+		"opaque": false, "solid": false},
+	MACHINE: {"name": "machine", "top": "machine", "side": "machine", "bottom": "machine",
+		"opaque": true, "solid": true},
 }
 
 
@@ -82,9 +96,15 @@ static func has(id: int) -> bool:
 
 
 ## Whether a block can be picked and placed from the hand: every named block except the flowing
-## water levels, which only the simulation makes.
+## water levels (only the simulation makes them) and the portal block (only igniting a frame makes
+## it, D107).
 static func is_placeable(id: int) -> bool:
-	return has(id) and id != AIR and not is_flowing(id)
+	return has(id) and id != AIR and id != PORTAL and not is_flowing(id)
+
+
+## Whether the id is one of the blocks a portal frame can be built from (D107).
+static func is_frame_block(id: int) -> bool:
+	return id == DARK_BRICK or id == DARK_METAL
 
 
 static func name_of(id: int) -> String:

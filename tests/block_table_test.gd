@@ -21,7 +21,8 @@ func _run() -> void:
 	_check("air has no tile", BlockTable.tile_for(BlockTable.AIR, BlockTable.TOP) == "")
 
 	for id in [BlockTable.GRASS, BlockTable.DIRT, BlockTable.STONE, BlockTable.COBBLE,
-			BlockTable.SAND, BlockTable.WOOD, BlockTable.LEAVES, BlockTable.WATER]:
+			BlockTable.SAND, BlockTable.WOOD, BlockTable.LEAVES, BlockTable.WATER,
+			BlockTable.DARK_BRICK, BlockTable.DARK_METAL, BlockTable.PORTAL, BlockTable.MACHINE]:
 		_check("%s has a name" % BlockTable.name_of(id), BlockTable.name_of(id) != "")
 		for face in BlockTable.FACE_COUNT:
 			var tile := BlockTable.tile_for(id, face)
@@ -81,8 +82,26 @@ func _run() -> void:
 		BlockTable.is_water(BlockTable.WATER) and not BlockTable.is_flowing(BlockTable.WATER)
 		and BlockTable.is_placeable(BlockTable.WATER) and BlockTable.name_of(BlockTable.WATER) == "water")
 
+	# S7's dark dimension blocks (D107).
+	_check("dark brick and dark metal are opaque and solid",
+		BlockTable.is_opaque(BlockTable.DARK_BRICK) and BlockTable.is_solid(BlockTable.DARK_BRICK)
+		and BlockTable.is_opaque(BlockTable.DARK_METAL) and BlockTable.is_solid(BlockTable.DARK_METAL))
+	_check("the machine is opaque and solid",
+		BlockTable.is_opaque(BlockTable.MACHINE) and BlockTable.is_solid(BlockTable.MACHINE))
+	_check("the portal block neither hides faces nor collides",
+		not BlockTable.is_opaque(BlockTable.PORTAL) and not BlockTable.is_solid(BlockTable.PORTAL))
+	_check("dark brick, dark metal and the machine are placeable",
+		BlockTable.is_placeable(BlockTable.DARK_BRICK) and BlockTable.is_placeable(BlockTable.DARK_METAL)
+		and BlockTable.is_placeable(BlockTable.MACHINE))
+	_check("the portal block is not placeable from the palette",
+		not BlockTable.is_placeable(BlockTable.PORTAL))
+	_check("only dark brick and dark metal build frames",
+		BlockTable.is_frame_block(BlockTable.DARK_BRICK) and BlockTable.is_frame_block(BlockTable.DARK_METAL)
+		and not BlockTable.is_frame_block(BlockTable.MACHINE)
+		and not BlockTable.is_frame_block(BlockTable.STONE))
+
 	var all_tiles := BlockTable.tiles()
-	_check("the tile list names the ten block tiles", all_tiles.size() == 10,
+	_check("the tile list names the fourteen block tiles", all_tiles.size() == 14,
 		"got %d" % all_tiles.size())
 	var sorted_unique := true
 	for index in all_tiles.size():
