@@ -67,6 +67,20 @@ func _run() -> void:
 	_check("overwriting does not double count", counting.count() == 2,
 		"got %d" % counting.count())
 
+	_check("an empty section is uniform air", Section.new().uniform_id() == BlockTable.AIR)
+	_check("a filled section is uniform", filled.uniform_id() == BlockTable.STONE)
+	_check("a mixed section is not uniform", counting.uniform_id() == -1)
+	_check("a mixed section stays mixed", counting.uniform_id() == -1)
+	filled.set_block(8, 8, 8, BlockTable.DIRT)
+	_check("changing a block clears the uniform cache", filled.uniform_id() == -1)
+	filled.set_block(8, 8, 8, BlockTable.STONE)
+	_check("putting it back makes the section uniform again",
+		filled.uniform_id() == BlockTable.STONE)
+	var generated := Section.new()
+	generated.set_block(0, 0, 0, BlockTable.STONE)
+	generated.set_count(1)
+	_check("a section with one block is not uniform", generated.uniform_id() == -1)
+
 	_finish()
 
 

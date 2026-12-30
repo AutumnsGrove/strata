@@ -141,31 +141,49 @@ func block_at(x: int, y: int, z: int) -> int:
 	return terrain
 
 
-## Generate one chunk column from the seed alone.
+## Generate one chunk column from the seed alone. Writes straight into the section byte arrays and
+## sets their counts afterwards, so generating a chunk stays a few milliseconds (D69).
 func generate_chunk(chunk_position: Vector2i) -> Chunk:
 	var chunk := Chunk.new(chunk_position)
 	var origin_x := chunk_position.x * Section.SIZE
 	var origin_z := chunk_position.y * Section.SIZE
+	var counts := PackedInt32Array()
+	counts.resize(Chunk.SECTIONS)
 	for z in Section.SIZE:
 		for x in Section.SIZE:
 			var world_x := origin_x + x
 			var world_z := origin_z + z
 			var surface := height_at(world_x, world_z)
 			var top := surface_block(world_x, world_z)
-			for y in range(Chunk.MIN_Y, surface + 1):
-				var depth := surface - y
+			var fill_top := surface if surface >= SEA_LEVEL else SEA_LEVEL
+			var section_index := 0
+			var section := chunk.sections[0]
+			var offset := z * Section.SIZE + x
+			for y in range(Chunk.MIN_Y, fill_top + 1):
 				var id := BlockTable.STONE
-				if depth == 0:
-					id = top
-				elif top == BlockTable.SAND:
-					if depth <= SAND_DEPTH:
-						id = BlockTable.SAND
-				elif depth <= DIRT_DEPTH:
-					id = BlockTable.DIRT
-				chunk.set_block(x, y, world_z - origin_z, id)
-			if surface < SEA_LEVEL:
-				for y in range(surface + 1, SEA_LEVEL + 1):
-					chunk.set_block(x, y, world_z - origin_z, BlockTable.WATER)
+				if y > surface:
+					id = BlockTable.WATER
+				else:
+					var depth := surface - y
+					if depth == 0:
+						id = top
+					elif top == BlockTable.SAND:
+						if depth <= SAND_DEPTH:
+							id = BlockTable.SAND
+					elif depth <= DIRT_DEPTH:
+						id = BlockTable.DIRT
+				section.blocks[offset] = id
+				counts[section_index] += 1
+				offset += 256
+				if offset >= Section.VOLUME:
+					section_index += 1
+					if section_index >= Chunk.SECTIONS:
+						break
+					section = chunk.sections[section_index]
+					offset = z * Section.SIZE + x
+	for index in Chunk.SECTIONS:
+		if counts[index] > 0:
+			chunk.sections[index].set_count(counts[index])
 	# Trees rooted in this chunk or within leaf reach of it.
 	var first_cell := Vector2i(floori(float(origin_x - LEAF_REACH) / TREE_CELL),
 		floori(float(origin_z - LEAF_REACH) / TREE_CELL))
@@ -176,22 +194,60 @@ func generate_chunk(chunk_position: Vector2i) -> Chunk:
 			var tree := tree_in_cell(Vector2i(cell_x, cell_z))
 			if tree.is_empty():
 				continue
-			var tx: int = tree["x"]
-			var tz: int = tree["z"]
-			var base: int = tree["base"]
-			var top: int = tree["top"]
-			for y in range(base, top + 3):
-				for dz in range(-LEAF_REACH, LEAF_REACH + 1):
-					for dx in range(-LEAF_REACH, LEAF_REACH + 1):
-						var local_x := tx + dx - origin_x
-						var local_z := tz + dz - origin_z
-						if local_x < 0 or local_x >= Section.SIZE or local_z < 0 \
-								or local_z >= Section.SIZE:
-							continue
-						var block := tree_block_at(tx + dx, y, tz + dz)
-						if block != BlockTable.AIR:
-							chunk.set_block(local_x, y, local_z, block)
+			_stamp_tree(chunk, origin_x, origin_z, tree)
 	return chunk
+
+
+func _stamp_tree(chunk: Chunk, origin_x: int, origin_z: int, tree: Dictionary) -> void:
+	var tx: int = tree["x"]
+	var tz: int = tree["z"]
+	var base: int = tree["base"]
+	var top: int = tree["top"]
+	var local_x := tx - origin_x
+	var local_z := tz - origin_z
+	if local_x >= 0 and local_x < Section.SIZE and local_z >= 0 and local_z < Section.SIZE:
+		for y in range(base, top):
+			_set_generated(chunk, local_x, y, local_z, BlockTable.WOOD, true)
+	for layer in range(-2, 3):
+		var y := top + layer
+		if y < Chunk.MIN_Y or y > Chunk.MAX_Y:
+			continue
+		for dz in range(-LEAF_REACH, LEAF_REACH + 1):
+			for dx in range(-LEAF_REACH, LEAF_REACH + 1):
+				var lx := local_x + dx
+				var lz := local_z + dz
+				if lx < 0 or lx >= Section.SIZE or lz < 0 or lz >= Section.SIZE:
+					continue
+				if not _leaf_in_layer(layer, dx, dz):
+					continue
+				_set_generated(chunk, lx, y, lz, BlockTable.LEAVES, false)
+
+
+func _leaf_in_layer(layer: int, dx: int, dz: int) -> bool:
+	if layer == -2 or layer == -1:
+		return not (absi(dx) == LEAF_REACH and absi(dz) == LEAF_REACH)
+	if layer == 0 or layer == 1:
+		if absi(dx) > 1 or absi(dz) > 1:
+			return false
+		return not (absi(dx) == 1 and absi(dz) == 1)
+	if layer == 2:
+		return absi(dx) + absi(dz) <= 1
+	return false
+
+
+func _set_generated(chunk: Chunk, x: int, y: int, z: int, id: int, force: bool) -> void:
+	var section := chunk.sections[Chunk.section_for_y(y)]
+	var offset := Section.index(x, Chunk.local_y(y), z)
+	var existing := section.blocks[offset]
+	if existing == id:
+		return
+	if not force and existing != BlockTable.AIR and existing != BlockTable.LEAVES:
+		return
+	if existing == BlockTable.AIR:
+		section.set_count(section.count() + 1)
+	elif id == BlockTable.AIR:
+		section.set_count(section.count() - 1)
+	section.blocks[offset] = id
 
 
 ## A stable unsigned hash of the seed and two coordinates plus a salt.

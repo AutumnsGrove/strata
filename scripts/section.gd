@@ -9,6 +9,8 @@ const VOLUME := SIZE * SIZE * SIZE
 
 var blocks := PackedByteArray()
 var _count := 0
+var _uniform := -1
+var _uniform_checked := false
 
 
 func _init() -> void:
@@ -42,6 +44,7 @@ func set_block(x: int, y: int, z: int, id: int) -> bool:
 	if id == BlockTable.AIR:
 		_count -= 1
 	blocks[at] = id
+	_uniform_checked = false
 	return true
 
 
@@ -50,6 +53,8 @@ func fill(id: int) -> void:
 		return
 	blocks.fill(id)
 	_count = 0 if id == BlockTable.AIR else VOLUME
+	_uniform = id
+	_uniform_checked = true
 
 
 func is_empty() -> bool:
@@ -58,3 +63,25 @@ func is_empty() -> bool:
 
 func count() -> int:
 	return _count
+
+
+## Used by the generator after it writes `blocks` directly (D69): records how many blocks it wrote
+## so the section's own bookkeeping stays honest.
+func set_count(value: int) -> void:
+	_count = clampi(value, 0, VOLUME)
+	_uniform_checked = false
+
+
+## The block id when all 4096 blocks are the same block, or -1 when the section is mixed. Cached
+## until the section changes (D69), so the mesher can skip a buried uniform section in O(1).
+func uniform_id() -> int:
+	if _uniform_checked:
+		return _uniform
+	_uniform_checked = true
+	var first := blocks[0]
+	for index in range(1, VOLUME):
+		if blocks[index] != first:
+			_uniform = -1
+			return -1
+	_uniform = first
+	return first

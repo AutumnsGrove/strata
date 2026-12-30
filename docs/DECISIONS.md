@@ -499,3 +499,21 @@ generated on demand and cached by column position, and `get_block`/`set_block` t
 coordinates (including negatives, mapping `-1` to local 15 of chunk `-1`). Break/place edits live
 in the cached chunk, so they persist while the chunk is loaded and are lost on unload until S4
 saves them. Out-of-range y reads air and writes are refused without generating a chunk.
+
+## D69 — Chunk generation and meshing are fast enough to stream
+
+**2026-12-30.** Technical call for S3 (D66 pulled streaming forward). The S2 numbers — 52 ms to
+generate a chunk and 456 ms to mesh its nine non-empty sections — could not fill an 8-chunk radius
+(289 columns). Changes:
+
+- **Generator** writes straight into each section's `PackedByteArray` and sets the section counts
+  afterwards (trees stamp from their own data, not a world lookup): 52 ms → ~6 ms per chunk.
+- **Mesher** reads flat tables indexed by block id, writes packed arrays directly, only walks the
+  boundary of a full section, and builds render and collision faces in one walk
+  (`build_with_collision`); `collect`/`face_count`/`build`/`collision_mesh` keep their meaning.
+- **View** shares the tile materials across all views, and skips a uniform section buried under
+  uniform opaque neighbours (render) or uniform solid neighbours (collision) in O(1) via
+  `Section.uniform_id()`, which is cached until the section changes.
+
+Measured on the M2 laptop: chunk generation ~6 ms, a chunk view rebuild ~20 ms (2–3 visible
+sections, ~2,300 faces — the buried stone sections are skipped), down from ~500 ms.
