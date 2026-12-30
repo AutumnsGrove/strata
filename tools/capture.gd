@@ -1,6 +1,6 @@
 extends SceneTree
 
-## Drives S4 windowed and captures 1:1 PNGs into screenshots/ (gitignored).
+## Drives S6 windowed and captures 1:1 PNGs into screenshots/ (gitignored).
 ##
 ## Run: godot --path . --script res://tools/capture.gd
 ## Bounded: it quits after the last capture, and never leaves a window open. It uses its own
@@ -30,14 +30,10 @@ func _run() -> void:
 	await _settle()
 	await _settle()
 
-	# The world list at launch: empty list, new world form filled in with seed 2.
+	# Create the world through the list, the same way a player would.
 	var world_list := main.get_node("WorldList") as WorldList
-	world_list.name_field.text = "Strata Demo"
+	world_list.name_field.text = "Water Works"
 	world_list.seed_field.text = "2"
-	await _settle()
-	await _capture("s4-new-world.png")
-
-	# Create it: the world starts at spawn facing the lake.
 	world_list.create_button.pressed.emit()
 	await _settle()
 	await _settle()
@@ -45,68 +41,94 @@ func _run() -> void:
 	var player := main.get_node("Player") as Player
 	var world := main.get_node("World") as World
 	var hud := main.get_node("Hud") as Hud
-	player.pitch = -0.12
-	player.look(Vector2.ZERO)
-	world.update_around(player.global_position)
-	world.flush()
-	await _settle()
-	await _capture("s4-spawn.png")
+	var gen := world.data.gen
 
-	# Edit the world: a cobble-and-wood stack and a hole broken into the hillside.
-	var spawn_height := world.data.gen.height_at(0, 0)
-	var ground := world.data.gen.height_at(4, 4)
-	world.set_block(4, ground, 4, BlockTable.AIR)
-	world.set_block(5, ground, 4, BlockTable.COBBLE)
-	world.set_block(5, ground + 1, 4, BlockTable.COBBLE)
-	world.set_block(6, ground, 4, BlockTable.WOOD)
-	world.set_block(6, ground + 1, 4, BlockTable.WOOD)
-	world.set_block(7, ground, 4, BlockTable.SAND)
-	hud.hotbar.select(3)
-	_fly_to(player, Vector3(0.5, float(spawn_height + 1), 0.5))
-	_aim_at(player, Vector3(5.5, float(ground), 4.5))
-	world.update_around(player.global_position)
-	world.flush()
+	# 1. A waterfall built in the sky: a cobble gutter pours into a walled basin below.
+	_build_gutter(world, 0, 104, 0)
+	_build_basin(world, 2, 96, -7, 14, 14)
+	_rebuild_chunks(world, -4, 20, -12, 12)
+	world.set_block(0, 105, 0, BlockTable.WATER)
+	_flow(world)
+	hud.hotbar.select(7)
+	_teleport(player, world, Vector3(14.5, 103.5, 10.5), Vector3(4.0, 100.0, 0.0))
+	_aim_at(player, Vector3(4.0, 100.0, 0.0))
 	await _settle()
-	await _capture("s4-edits.png")
+	await _capture("s6-waterfall.png")
 
-	# Save, then back to the world list and create a second world so the list has two rows.
-	main.save_world()
-	main.show_world_list()
+	# 2. A channel in the sky that shows the seven flowing levels side by side.
+	_build_channel(world, -18, 104, -12, 12)
+	_rebuild_chunks(world, -24, -4, -18, -6)
+	world.set_block(-18, 105, -12, BlockTable.WATER)
+	_flow(world)
+	_teleport(player, world, Vector3(-12.0, 110.0, -8.0), Vector3(-12.0, 105.5, -12.0))
+	_aim_at(player, Vector3(-12.0, 105.5, -12.0))
 	await _settle()
-	var list_again := main.get_node("WorldList") as WorldList
-	list_again.name_field.text = "Quarry"
-	list_again.seed_field.text = "7"
-	list_again.create_button.pressed.emit()
-	await _settle()
-	await _settle()
-	main.show_world_list()
-	await _settle()
-	await _settle()
-	var list_shot := main.get_node("WorldList") as WorldList
-	await _capture("s4-world-list.png")
+	await _capture("s6-levels.png")
 
-	# Load the edited world back from the list: the edits are still there.
-	for index in list_shot.load_buttons.size():
-		if list_shot.row_labels[index].text.find("Strata Demo") >= 0:
-			list_shot.load_buttons[index].pressed.emit()
-			break
+	# 3. First person inside the basin at the foot of the waterfall, water in hand.
+	hud.hotbar.select(7)
+	_teleport(player, world, Vector3(10.5, 98.6, 5.5), Vector3(4.0, 100.5, 0.0))
+	_aim_at(player, Vector3(4.0, 100.5, 0.0))
 	await _settle()
-	await _settle()
-	player = main.get_node("Player") as Player
-	var reloaded := main.get_node("World") as World
-	print("capture: reloaded %d edits" % reloaded.data.edited_count())
-	_fly_to(player, Vector3(0.5, float(spawn_height + 1), 0.5))
-	_aim_at(player, Vector3(5.5, float(ground), 4.5))
-	reloaded.update_around(player.global_position)
-	reloaded.flush()
-	await _settle()
-	await _capture("s4-reloaded.png")
+	await _capture("s6-flow.png")
 
 	main.queue_free()
 	await process_frame
 	_wipe(CAPTURE_WORLDS)
 	_remove(CAPTURE_SETTINGS)
 	quit(0)
+
+
+## A 1-wide cobble gutter along x (x0..x0+3) at y with side and back walls, open at the far end.
+func _build_gutter(world: World, x0: int, y: int, z0: int) -> void:
+	for dx in range(0, 4):
+		world.data.set_block(x0 + dx, y, z0, BlockTable.COBBLE)
+		world.data.set_block(x0 + dx, y + 1, z0 - 1, BlockTable.COBBLE)
+		world.data.set_block(x0 + dx, y + 1, z0 + 1, BlockTable.COBBLE)
+	world.data.set_block(x0 - 1, y + 1, z0, BlockTable.COBBLE)
+
+
+## A walled cobble basin: floor at y from (x0, z0) for width × depth with a rim wall at y+1.
+func _build_basin(world: World, x0: int, y: int, z0: int, width: int, depth: int) -> void:
+	for dz in range(-1, depth + 1):
+		for dx in range(-1, width + 1):
+			var rim := dx == -1 or dx == width or dz == -1 or dz == depth
+			world.data.set_block(x0 + dx, y, z0 + dz, BlockTable.COBBLE)
+			if rim:
+				world.data.set_block(x0 + dx, y + 1, z0 + dz, BlockTable.COBBLE)
+
+
+## A 1-wide cobble channel along x (x0..x0+length-1) at y with side walls and both end walls.
+func _build_channel(world: World, x0: int, y: int, z: int, length: int) -> void:
+	for dx in range(0, length):
+		world.data.set_block(x0 + dx, y, z, BlockTable.COBBLE)
+		world.data.set_block(x0 + dx, y + 1, z - 1, BlockTable.COBBLE)
+		world.data.set_block(x0 + dx, y + 1, z + 1, BlockTable.COBBLE)
+	world.data.set_block(x0 - 1, y + 1, z, BlockTable.COBBLE)
+	world.data.set_block(x0 + length, y + 1, z, BlockTable.COBBLE)
+
+
+## Rebuild every chunk view that covers a world-space rectangle.
+func _rebuild_chunks(world: World, x0: int, x1: int, z0: int, z1: int) -> void:
+	for cz in range(floori(float(z0) / 16.0), floori(float(z1) / 16.0) + 1):
+		for cx in range(floori(float(x0) / 16.0), floori(float(x1) / 16.0) + 1):
+			var view := world.view_at(Vector2i(cx, cz))
+			if view != null:
+				view.rebuild()
+
+
+func _flow(world: World) -> void:
+	var guard := 0
+	while world.water.pending_count() > 0 and guard < 200:
+		world.tick_water()
+		guard += 1
+
+
+func _teleport(player: Player, world: World, position: Vector3, target: Vector3) -> void:
+	_fly_to(player, position)
+	_aim_at(player, target)
+	world.update_around(player.global_position)
+	world.flush()
 
 
 func _fly_to(player: Player, position: Vector3) -> void:
@@ -141,7 +163,7 @@ func _settle() -> void:
 
 func _capture(filename: String) -> void:
 	var image := root.get_texture().get_image()
-	var path := ProjectSettings.globalize_path("%s/%s" % [OUT_DIR, filename])
+	var path = ProjectSettings.globalize_path("%s/%s" % [OUT_DIR, filename])
 	var error := image.save_png(path)
 	print("capture: %s %s error=%d" % [filename, image.get_size(), error])
 
