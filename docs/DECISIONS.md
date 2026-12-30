@@ -826,3 +826,14 @@ solid ground). A cell fed from above is level 1; a flowing cell takes the streng
 strongest horizontal feeder or dries to air when it has none, so removing a source recedes the
 flow one cell per tick. Two horizontal source neighbours with solid ground below turn flowing
 water into a source (classic infinite source); a lone flowing cell dries up.
+
+## D100 — Water renders with a lowered surface per level
+
+**2026-12-30.** Technical call for S6 (D97, D98). `ChunkMesher.water_height` gives a source or a
+falling cell (water above) a full block, and a flowing level L a surface at `(8 − L) / 8` —
+level 1 at 7/8 down to level 7 at 1/8. Water is meshed apart from the cube walk: the top face
+sits at that height with its texture clipped to it (v 0..h), sides stop at the surface (their
+texture clipped to match), and where water meets lower water the higher block draws a band
+between the two surfaces instead of a full side. Faces are culled against opaque blocks and
+equal-or-higher water; the bottom stays against air. Collision never includes water because it is
+not a solid block (D64).

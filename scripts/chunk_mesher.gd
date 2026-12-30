@@ -21,12 +21,15 @@ class SurfaceBuilder:
 	var faces := 0
 
 	func add(normal: Vector3, corners: Array, origin: Vector3) -> void:
+		add_with_uvs(normal, corners, BlockMesh.QUAD_UVS, origin)
+
+	func add_with_uvs(normal: Vector3, corners: Array, face_uvs: Array, origin: Vector3) -> void:
 		var base := vertices.size()
 		for corner in 4:
 			var point: Vector3 = corners[corner]
 			vertices.append(origin + point)
 			normals.append(normal)
-			uvs.append(BlockMesh.QUAD_UVS[corner])
+			uvs.append(face_uvs[corner])
 		indices.append(base)
 		indices.append(base + 1)
 		indices.append(base + 2)
@@ -197,6 +200,10 @@ static func _walk(section: Section, block_at: Callable, want_render: bool,
 				var on_x_edge := x == 0 or x == Section.SIZE - 1
 				if only_boundary and not (on_y_edge or on_x_edge or on_z_edge):
 					continue
+				if BlockTable.is_water(id):
+					if want_render:
+						_walk_water(blocks, accessor, block_at, x, y, z, id, render)
+					continue
 				var origin := Vector3(x, y, z)
 				# Each face: cull for render against opaque, for collision against solid.
 				var neighbour: int
@@ -225,6 +232,86 @@ static func _outside(accessor: bool, block_at: Callable, x: int, y: int, z: int)
 	if not accessor:
 		return 0
 	return int(block_at.call(x, y, z))
+
+
+## The rendered height of a water block: a source or a falling cell (water above) is full height,
+## a flowing level L is (8 - L) / 8 (D97, D98).
+static func water_height(id: int, has_water_above: bool) -> float:
+	if id == BlockTable.WATER or has_water_above:
+		return 1.0
+	return float(8 - BlockTable.water_level(id)) / 8.0
+
+
+## A block id at a position that may be outside the section (asked of the callable when it is).
+static func _at(blocks: PackedByteArray, accessor: bool, block_at: Callable,
+		x: int, y: int, z: int) -> int:
+	if x >= 0 and x < Section.SIZE and y >= 0 and y < Section.SIZE and z >= 0 and z < Section.SIZE:
+		return blocks[(y * Section.SIZE + z) * Section.SIZE + x]
+	if not accessor:
+		return 0
+	return int(block_at.call(x, y, z))
+
+
+## Water faces: a lowered top, sides that stop at the surface (or show the band above a lower
+## neighbour's surface), a bottom against air, and no faces against opaque blocks or higher water.
+static func _walk_water(blocks: PackedByteArray, accessor: bool, block_at: Callable,
+		x: int, y: int, z: int, id: int, render: Array) -> void:
+	var tile := _tile_names.find("water")
+	if tile < 0:
+		return
+	var above := _at(blocks, accessor, block_at, x, y + 1, z)
+	var has_above := BlockTable.is_water(above)
+	var height := water_height(id, has_above)
+	var origin := Vector3(x, y, z)
+	# Top face against air when nothing is above.
+	if not has_above and not BlockTable.is_opaque(above):
+		var builder := _water_builder(render, tile)
+		var top_corners: Array = []
+		for point: Vector3 in _top_corners:
+			top_corners.append(Vector3(point.x, height, point.z))
+		builder.add_with_uvs(Vector3.UP, top_corners,
+			[Vector2(0, 0), Vector2(1, 0), Vector2(1, height), Vector2(0, height)], origin)
+	# Bottom face against air when nothing is below.
+	var below := _at(blocks, accessor, block_at, x, y - 1, z)
+	if not BlockTable.is_water(below) and not BlockTable.is_opaque(below):
+		_water_builder(render, tile).add(Vector3.DOWN, _bottom_corners, origin)
+	# Sides.
+	_water_side(blocks, accessor, block_at, render, tile, Vector3(0, 0, 1), _south_corners, x, y, z, height)
+	_water_side(blocks, accessor, block_at, render, tile, Vector3(0, 0, -1), _north_corners, x, y, z, height)
+	_water_side(blocks, accessor, block_at, render, tile, Vector3(1, 0, 0), _east_corners, x, y, z, height)
+	_water_side(blocks, accessor, block_at, render, tile, Vector3(-1, 0, 0), _west_corners, x, y, z, height)
+
+
+static func _water_builder(render: Array, tile: int) -> SurfaceBuilder:
+	var builder: SurfaceBuilder = render[tile]
+	if builder == null:
+		builder = SurfaceBuilder.new()
+		render[tile] = builder
+	return builder
+
+
+static func _water_side(blocks: PackedByteArray, accessor: bool, block_at: Callable, render: Array,
+		tile: int, normal: Vector3, corners: Array, x: int, y: int, z: int, height: float) -> void:
+	var nx := x + roundi(normal.x)
+	var nz := z + roundi(normal.z)
+	var neighbour := _at(blocks, accessor, block_at, nx, y, nz)
+	if BlockTable.is_opaque(neighbour):
+		return
+	var bottom := 0.0
+	if BlockTable.is_water(neighbour):
+		var neighbour_above := _at(blocks, accessor, block_at, nx, y + 1, nz)
+		var neighbour_height := water_height(neighbour, BlockTable.is_water(neighbour_above))
+		if neighbour_height >= height:
+			return
+		bottom = neighbour_height
+	var shaped: Array = []
+	for point: Vector3 in corners:
+		shaped.append(Vector3(point.x, height if point.y > 0.5 else bottom, point.z))
+	var v_top := 1.0 - height
+	var v_bottom := 1.0 - bottom
+	_water_builder(render, tile).add_with_uvs(normal, shaped,
+		[Vector2(0, v_top), Vector2(1, v_top), Vector2(1, v_bottom), Vector2(0, v_bottom)],
+		Vector3(x, y, z))
 
 
 static func _face(want_render: bool, want_collision: bool, solid_block: bool, id: int, face: int,
