@@ -1,8 +1,8 @@
 extends Node3D
 
 ## Strata's root. S3: restores the window's remembered size and position (D43), streams the seeded
-## world around the player (D66, D70), spawns the player on the surface at the origin (D47) and
-## saves the window geometry on close.
+## world around the player (D66, D70), spawns the player on the surface at the origin (D47), wires
+## the hotbar HUD and break/place interaction (D74, D75) and saves the window geometry on close.
 
 const PRIME_RADIUS := 2
 
@@ -13,6 +13,8 @@ const PRIME_RADIUS := 2
 
 var booted := false
 var world: World
+var hud: Hud
+var interaction: WorldInteraction
 
 
 func _ready() -> void:
@@ -37,6 +39,17 @@ func build_world() -> void:
 		world.prime(player.position, PRIME_RADIUS)
 	else:
 		world.prime(Vector3.ZERO, PRIME_RADIUS)
+	hud = Hud.new()
+	hud.name = "Hud"
+	add_child(hud)
+	interaction = WorldInteraction.new()
+	interaction.name = "Interaction"
+	interaction.world = world
+	interaction.hotbar = hud.hotbar
+	if player != null:
+		interaction.camera = player.camera
+		interaction.body = player
+	add_child(interaction)
 
 
 ## D47: the surface at the origin, whatever the seed puts there.

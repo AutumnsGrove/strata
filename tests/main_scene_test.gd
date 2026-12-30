@@ -94,6 +94,32 @@ func _run() -> void:
 		var camera := player.get_node_or_null("CameraPivot/SpringArm/Camera") as Camera3D
 		_check("the player camera is current", camera != null and camera.current)
 
+	# The HUD and the break/place interaction are wired to the world and the player.
+	var hud := main.get_node_or_null("Hud") as Hud
+	_check("the scene has a HUD", hud != null)
+	var interaction := main.get_node_or_null("Interaction") as WorldInteraction
+	_check("the scene has a break/place interaction", interaction != null)
+	if hud != null and interaction != null and player != null and stream_world != null:
+		_check("the HUD shows nine slots", hud.slot_labels.size() == 9)
+		_check("the interaction is wired to the world", interaction.world == stream_world)
+		_check("the interaction aims through the player camera", interaction.camera == player.camera)
+		_check("the interaction keeps the player's space clear", interaction.body == player)
+		_check("the interaction places the hotbar's block", interaction.hotbar == hud.hotbar)
+		player.pitch = -player.pitch_limit
+		player.look(Vector2.ZERO)
+		var surface := stream_world.data.gen.height_at(0, 0)
+		var aimed := interaction.target()
+		_check("looking down targets the ground under the player",
+			aimed.get("block") == Vector3i(0, surface, 0), str(aimed))
+		_check("breaking the ground succeeds", interaction.break_targeted())
+		_check("the ground block is gone", stream_world.get_block(0, surface, 0) == BlockTable.AIR)
+		var below := interaction.target()
+		_check("the next target is the block under the hole",
+			below.get("block") == Vector3i(0, surface - 1, 0), str(below))
+		_check("placing fills the hole back in", interaction.place_selected())
+		_check("the placed block is the selected grass",
+			stream_world.get_block(0, surface, 0) == BlockTable.GRASS)
+
 	# Saving the window geometry on close round-trips through the injected settings path.
 	main.call("save_window_settings")
 	var saved := WindowSettings.load_from(TEMP_SETTINGS)

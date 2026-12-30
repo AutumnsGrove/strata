@@ -576,3 +576,11 @@ opens a centred panel with a search field and one button per matching block; cho
 assigns it to the current slot and closes the panel, Escape closes it, and number keys are ignored
 while it is open. Opening the palette releases the mouse and closing captures it again. Text
 labels on purpose — the D37 pixel-art HUD waits for survival.
+
+## D76 — The main scene wires the HUD and break/place together
+
+**2026-12-30.** Technical call for S3 (D74, D75). `main.gd` creates a `Hud` named `Hud` and a
+`WorldInteraction` named `Interaction`, wired to the streaming world, the player's camera, the
+player's body (for keeping its space clear) and the HUD's hotbar. The main scene test drives the
+whole chain: look straight down, break the surface block, target the block under the hole, place
+the selected block back into it.
