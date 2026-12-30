@@ -465,3 +465,17 @@ renders **9,056** faces: section 0 has 1,280 (sides and the exposed world-floor 
 section with air on all six sides; a full section walled in by opaque neighbours emits 0 faces, as
 the "walled in" test verifies. `chunk_view_test` now pins the demo chunk's rendered face count at
 9,056 so the recorded number cannot drift.
+
+## D66 — S3 scope: streaming pulled forward, hills with lakes and trees, full D29 hotbar
+
+**2026-12-30.** Autumn's calls for S3:
+
+- **Streaming is pulled forward.** S3 generates the D40 default radius of 8 chunks around the
+  player and loads and unloads chunks as they move. S5 ("Streaming") is absorbed into S3 and stops
+  being a separate rung; S4 (save/load) still stands on its own.
+- **Terrain is rolling hills, lakes and scattered trees.** Seeded hills around sea level 64,
+  water filling low basins, sand at the water's edge and a few simple trees on grass. Caves wait
+  for a later rung.
+- **Block picking is the full D29 hotbar.** Nine slots, keys 1–9 select, mouse wheel cycles, and
+  E opens a searchable palette that assigns a block to the current slot — with simple text labels
+  rather than the D37 pixel-art HUD, which still waits for survival.
