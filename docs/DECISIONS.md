@@ -631,3 +631,12 @@ each section with `ChunkMesher.build_with_collision`, so render and collision co
 (fixing pi-review's second finding on PR #3). `rebuild()` stays synchronous for block edits,
 tests and `prime`. Measured on the M2 at 1280×720: initial warm-up 53 fps (was 19), and walking
 10 s at 5 m/s averages 56.5 fps with a worst frame of 47 ms while the full 197-view ring fills.
+
+## D81 — The held item is a miniature block in the lower-right corner
+
+**2026-12-30.** Technical call for S3 (D78). `HeldItem` hangs off the player camera and shows a
+miniature `BlockMesh` of the hotbar's selected block using the shared nearest-filtered tile
+materials: scale 0.15 at camera-local (0.62, −0.46, −0.9), tilted to show top and two sides, no
+shadow. It follows `hotbar.changed` (so palette assignment swaps it too), hides for the empty slot
+and in third person. The first version (0.2 at 0.34, −0.28, −0.62) was "a bit too much in the UI"
+by Autumn's read, so it moved further into the corner and shrank.

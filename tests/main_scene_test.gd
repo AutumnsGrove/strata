@@ -122,6 +122,29 @@ func _run() -> void:
 		_check("the placed block is the selected grass",
 			stream_world.get_block(0, surface, 0) == BlockTable.GRASS)
 
+	# The held-item preview hangs off the player camera and follows the hotbar.
+	var held := player.get_node_or_null("CameraPivot/SpringArm/Camera/HeldItem") as HeldItem
+	_check("the scene has a held-item preview", held != null)
+	if held != null and hud != null:
+		_check("the held item is wired to the hotbar", held.hotbar == hud.hotbar)
+		_check("the held item starts on the grass block",
+			held.mesh_instance != null and held.mesh_instance.mesh != null
+			and held.mesh_instance.visible)
+		hud.hotbar.select(3)
+		_check("the held item follows the selection",
+			held.mesh_instance != null and held.mesh_instance.mesh != null)
+		player.toggle_view()
+		await process_frame
+		await process_frame
+		_check("the held item hides in third person",
+			held.mesh_instance != null and not held.mesh_instance.visible)
+		player.toggle_view()
+		await process_frame
+		await process_frame
+		_check("the held item returns in first person",
+			held.mesh_instance != null and held.mesh_instance.visible)
+		hud.hotbar.select(0)
+
 	# Saving the window geometry on close round-trips through the injected settings path.
 	main.call("save_window_settings")
 	var saved := WindowSettings.load_from(TEMP_SETTINGS)
