@@ -5,6 +5,8 @@ extends Node3D
 ## the hotbar HUD and break/place interaction (D74, D75) and saves the window geometry on close.
 
 const PRIME_RADIUS := 2
+## D47 puts the player at the origin; seed 2's lake is to the south-west, so spawn faces it.
+const SPAWN_YAW := 3.0 * PI / 4.0
 
 ## Injected so a test can write somewhere harmless instead of the real user://settings.
 @export var settings_path: String = WindowSettings.DEFAULT_PATH
@@ -36,6 +38,8 @@ func build_world() -> void:
 	if player != null:
 		player.position = spawn_position()
 		player.velocity = Vector3.ZERO
+		player.yaw = SPAWN_YAW
+		player.look(Vector2.ZERO)
 		world.prime(player.position, PRIME_RADIUS)
 	else:
 		world.prime(Vector3.ZERO, PRIME_RADIUS)

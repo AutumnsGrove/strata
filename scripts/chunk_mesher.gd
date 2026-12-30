@@ -221,6 +221,8 @@ static func _face(want_render: bool, want_collision: bool, solid_block: bool, id
 		normal: Vector3, corners: Array, origin: Vector3, neighbour: int, render: Array,
 		collision_holder: Array) -> void:
 	if want_render and _opaque[neighbour] == 0:
+		if id == BlockTable.WATER and neighbour == BlockTable.WATER:
+			return
 		var tile := _tile_index[id * BlockTable.FACE_COUNT + face] - 1
 		if tile >= 0:
 			var builder: SurfaceBuilder = render[tile]

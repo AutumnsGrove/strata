@@ -91,6 +91,8 @@ func _run() -> void:
 			"at %s" % player.position)
 		_check("the player is standing on the world", player.is_on_floor(),
 			"y %f" % player.position.y)
+		_check("the player spawns facing the lake", is_equal_approx(player.yaw, main.SPAWN_YAW),
+			"yaw %f" % player.yaw)
 		var camera := player.get_node_or_null("CameraPivot/SpringArm/Camera") as Camera3D
 		_check("the player camera is current", camera != null and camera.current)
 

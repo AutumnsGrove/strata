@@ -584,3 +584,19 @@ labels on purpose — the D37 pixel-art HUD waits for survival.
 player's body (for keeping its space clear) and the HUD's hotbar. The main scene test drives the
 whole chain: look straight down, break the surface block, target the block under the hole, place
 the selected block back into it.
+
+## D77 — S3 look and stream tuning
+
+**2026-12-30.** Technical calls for S3's look, from the first windowed captures:
+
+- **Trees are scattered, not a forest.** The 5×5-cell chance drops from 0.55 to 0.18: the first
+  vista shot showed the hills blanketed, and D18 asks for scattered trees.
+- **Lakes draw one clean surface.** Water keeps `opaque: false` (D56) but a water face against
+  another water block is culled, so a lake renders as its top, sides and bottom instead of six
+  faces per block with heavy overdraw.
+- **Spawn faces the lake.** Seed 2's lake is to the south-west of the origin, so the player
+  spawns looking that way (yaw 3π/4).
+- **Streaming cost, measured on the M2:** the full D40 radius is 197 views and 245 data chunks
+  (a circle of 8 chunks plus the neighbour ring). Filling it builds one view per frame, so the
+  first ~3 s run at about 19 fps while chunks stream in; the steady state afterwards is 60 fps at
+  1280×720. Splitting one view build across frames is the next optimisation if it feels rough.

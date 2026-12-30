@@ -195,6 +195,18 @@ func _run() -> void:
 		ChunkMesher.collision_mesh(shore)) == 6,
 		"got %d" % _collision_faces(ChunkMesher.collision_mesh(shore)))
 
+	var lake := Section.new()
+	lake.set_block(0, 0, 0, BlockTable.WATER)
+	lake.set_block(1, 0, 0, BlockTable.WATER)
+	_check("touching water blocks share no render face", ChunkMesher.face_count(lake) == 10,
+		"got %d" % ChunkMesher.face_count(lake))
+	var pond := Section.new()
+	for z in 2:
+		for x in 2:
+			pond.set_block(x, 0, z, BlockTable.WATER)
+	_check("a 2×2 pond renders its top, sides and bottom only",
+		ChunkMesher.face_count(pond) == 16, "got %d" % ChunkMesher.face_count(pond))
+
 	var leaf := Section.new()
 	leaf.set_block(0, 0, 0, BlockTable.LEAVES)
 	_check("leaves collide", _collision_faces(ChunkMesher.collision_mesh(leaf)) == 6,
