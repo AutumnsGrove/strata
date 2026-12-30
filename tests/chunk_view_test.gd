@@ -82,6 +82,32 @@ func _run() -> void:
 	view.queue_free()
 	await process_frame
 
+	# Water renders but must not collide (D57: solid is false).
+	var wet := Chunk.new(Vector2i.ZERO)
+	wet.set_block(0, 64, 0, BlockTable.WATER)
+	var wet_view := ChunkView.new()
+	wet_view.chunk = wet
+	root.add_child(wet_view)
+	await process_frame
+	_check("a water-only section still renders", _face_count(wet_view) == 6,
+		"got %d" % _face_count(wet_view))
+	_check("a water-only section has no collision shape",
+		wet_view.find_children("*", "CollisionShape3D", true, false).is_empty())
+	wet_view.queue_free()
+	await process_frame
+
+	var shore := Chunk.new(Vector2i.ZERO)
+	shore.set_block(0, 64, 0, BlockTable.STONE)
+	shore.set_block(1, 64, 0, BlockTable.WATER)
+	var shore_view := ChunkView.new()
+	shore_view.chunk = shore
+	root.add_child(shore_view)
+	await process_frame
+	_check("stone beside water still collides",
+		shore_view.find_children("*", "CollisionShape3D", true, false).size() == 1)
+	shore_view.queue_free()
+	await process_frame
+
 	# Two blocks either side of the section 8/9 seam: 12 faces minus the two facing each other.
 	var seam := Chunk.new(Vector2i.ZERO)
 	seam.set_block(0, 79, 0, BlockTable.STONE)
@@ -102,7 +128,10 @@ func _run() -> void:
 	root.add_child(demo_view)
 	await process_frame
 	var before := demo_view.find_children("*", "MeshInstance3D", true, false).size()
-	_check("the demo chunk renders its non-empty sections", before >= 5, "got %d" % before)
+	_check("the demo chunk renders its non-empty sections", before == 9, "got %d" % before)
+	# D64: the measured face count of the demo chunk through the view's own seam accessor.
+	_check("the demo chunk renders 9,056 faces", _face_count(demo_view) == 9056,
+		"got %d" % _face_count(demo_view))
 	var demo_shapes := demo_view.find_children("*", "CollisionShape3D", true, false).size()
 	_check("the demo chunk has one collision shape per rendered section", demo_shapes == before,
 		"%d shapes, %d sections" % [demo_shapes, before])

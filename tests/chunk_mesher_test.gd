@@ -146,7 +146,57 @@ func _run() -> void:
 	_check("a mesh with no materials still has its surfaces", bare.get_surface_count() == 3,
 		"got %d" % bare.get_surface_count())
 
+	# Collision follows the solid flag (D57): water renders but does not collide.
+	var water := Section.new()
+	water.set_block(2, 2, 2, BlockTable.WATER)
+	_check("water still renders its faces", ChunkMesher.face_count(water) == 6,
+		"got %d" % ChunkMesher.face_count(water))
+	var water_collision := ChunkMesher.collision_mesh(water)
+	_check("water builds no collision surface", water_collision.get_surface_count() == 0,
+		"got %d" % water_collision.get_surface_count())
+	_check("water has no collision faces", _collision_faces(water_collision) == 0,
+		"got %d" % _collision_faces(water_collision))
+
+	var stone_only := Section.new()
+	stone_only.set_block(0, 0, 0, BlockTable.STONE)
+	_check("a stone block has six collision faces", _collision_faces(
+		ChunkMesher.collision_mesh(stone_only)) == 6,
+		"got %d" % _collision_faces(ChunkMesher.collision_mesh(stone_only)))
+
+	var stone_pair := Section.new()
+	stone_pair.set_block(0, 0, 0, BlockTable.STONE)
+	stone_pair.set_block(1, 0, 0, BlockTable.STONE)
+	_check("touching stone blocks share no collision face", _collision_faces(
+		ChunkMesher.collision_mesh(stone_pair)) == 10,
+		"got %d" % _collision_faces(ChunkMesher.collision_mesh(stone_pair)))
+
+	var shore := Section.new()
+	shore.set_block(0, 0, 0, BlockTable.STONE)
+	shore.set_block(1, 0, 0, BlockTable.WATER)
+	_check("stone beside water keeps its collision face", _collision_faces(
+		ChunkMesher.collision_mesh(shore)) == 6,
+		"got %d" % _collision_faces(ChunkMesher.collision_mesh(shore)))
+
+	var leaf := Section.new()
+	leaf.set_block(0, 0, 0, BlockTable.LEAVES)
+	_check("leaves collide", _collision_faces(ChunkMesher.collision_mesh(leaf)) == 6,
+		"got %d" % _collision_faces(ChunkMesher.collision_mesh(leaf)))
+
+	var walled_collision := Section.new()
+	walled_collision.fill(BlockTable.STONE)
+	_check("a section walled in by solid neighbours builds no collision surface",
+		_collision_faces(ChunkMesher.collision_mesh(walled_collision, all_stone)) == 0,
+		"got %d" % _collision_faces(ChunkMesher.collision_mesh(walled_collision, all_stone)))
+
 	_finish()
+
+
+func _collision_faces(mesh: ArrayMesh) -> int:
+	var total := 0
+	for surface in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(surface)
+		total += (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 4
+	return total
 
 
 func _materials() -> Dictionary:

@@ -443,3 +443,13 @@ M2 laptop (Godot 4.7.2 stable):
 **2026-12-29.** Autumn's verdict on the S2 look: "it all looks good!! unique artstyle. i like it".
 The demo chunk and the six drafted earth tiles (stone, cobble, sand, wood, leaves, water) ship
 exactly as captured in `docs/CAPTURES.md`; the ladder moves to S3.
+
+## D64 — Collision is built from solid blocks only
+
+**2026-12-29.** Fixes a pi-review finding on PR #2, superseding the collision half of D60.
+`ChunkView` built its trimesh shapes from the render mesh, which draws every block, so water
+(`solid: false`, D57) would have collided once S6 placed it. `ChunkMesher.collision_mesh` now
+emits faces of solid blocks only, culled against solid neighbours, and the view builds each
+section's collision shape from that — so water renders but does not collide, and a solid block
+beside water keeps its face. Covered by tests for water-only, stone beside water, touching stone
+and leaves.

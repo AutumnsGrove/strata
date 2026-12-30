@@ -22,7 +22,7 @@ lines are answered "none" on purpose (D3); the repo lines still apply.
   models anywhere near the project, and neither is part of the game.
 - Irreversible actions in the UI: none at S0. Reset world confirms once a world exists.
 - Limits: set with the first chunk work (S2) — chunk dimensions, faces per chunk, frame budget and
-test timeout measured in D62; view distance stays D40's 8 chunks.
+test timeout measured in D62 and corrected in D65; view distance stays D40's 8 chunks.
 - Mockups: none; it is 3D first.
 - Meridian: none.
 - Installable app: no.

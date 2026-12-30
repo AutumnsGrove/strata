@@ -2,8 +2,9 @@ class_name ChunkView
 extends Node3D
 
 ## S2: renders one chunk column (D6, D55). Each non-empty section becomes a MeshInstance3D built by
-## ChunkMesher, and a single StaticBody3D on the world layer carries a trimesh shape per rendered
-## section. The view places itself at its column's world origin (chunk position × 16 on x and z).
+## ChunkMesher, and a single StaticBody3D on the world layer carries a trimesh shape per section
+## that has solid blocks — collision comes from `collision_mesh`, so water renders but does not
+## collide (D57, D64). The view places itself at its column's world origin (chunk position × 16).
 
 const WORLD_LAYER := 1
 
@@ -48,9 +49,12 @@ func rebuild() -> void:
 		instance.mesh = mesh
 		instance.position = offset
 		add_child(instance)
+		var solid := ChunkMesher.collision_mesh(section, _neighbour_for(index))
+		if solid.get_surface_count() == 0:
+			continue
 		var shape := CollisionShape3D.new()
 		shape.name = "Section_%d" % index
-		shape.shape = mesh.create_trimesh_shape()
+		shape.shape = solid.create_trimesh_shape()
 		shape.position = offset
 		body.add_child(shape)
 
