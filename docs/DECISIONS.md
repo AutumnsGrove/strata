@@ -707,3 +707,13 @@ right faces clearly as a 3D block.
 `set_block` compares against what the seed generates — an edit that puts the original block back
 forgets the entry instead of growing the list. Chunks regenerate with their edits replayed, so an
 edit survives an unload, and `load_edits` swaps the list and drops cached chunks.
+
+## D89 — The edit list serialises as a small versioned binary blob
+
+**2026-12-30.** Technical call for S4 (D87). `WorldSave.encode_edits`/`decode_edits` are pure
+functions over an edit list: a 10-byte header (`STRA` magic, u16 version, u32 count) followed by
+13 bytes per edit (world x, y, z as i32 and block id as u8), little-endian, sorted so the same
+edits always produce the same bytes. Decoding is strict — short input, bad magic, wrong version,
+a length that disagrees with the count, a y outside the world or an unknown block id all return
+`{"ok": false, "error": ...}` instead of a half-loaded save. File access lives in `WorldStore`,
+not here.
