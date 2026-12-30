@@ -849,3 +849,21 @@ collision in place. Each changed cell emits `block_changed`, so main's dirty fla
 pick up flowing water, and because the sim writes through `WorldData.set_block`, flowing water is
 saved in the edit list like any other change and a water that dries back to air forgets its edit.
 A quiet sim has nothing queued and costs nothing per frame.
+
+## D102 — Water is translucent and its surface slopes smoothly
+
+**2026-12-30.** Technical call for S6, from Autumn's read of the first captures: water "looks like
+blue paint on the wall" and "the levels need to be smooth rather than jagged". Two changes:
+
+- **Translucency.** The shared `water` material gets `TRANSPARENCY_ALPHA` with albedo alpha 0.62
+  (the tile texture multiplied by it), so lake beds, cobble and the falling column read through
+  the water instead of as flat blue paint. Solid blocks under water still draw their faces
+  because water is not an opaque neighbour.
+- **Smooth surfaces.** Water heights are now per-face-corner: the surface at a corner is the
+  lowest water height among the up-to-four water cells sharing that corner at the same y (a
+  corner touching no other water keeps the cell's own height). The top face is a quad through the
+  four corner heights with its texture clipped to them, and a side face runs from the neighbour's
+  smoothed corner height (or zero against air) up to ours — so one level slopes into the next
+  instead of stepping in hard 1/8 slabs, and the higher and lower surfaces meet at the shared
+  edge with no wall between them. Faces against opaque blocks and equal-or-higher water stay
+  culled.

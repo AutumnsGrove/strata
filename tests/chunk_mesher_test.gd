@@ -234,14 +234,20 @@ func _run() -> void:
 	_check("the falling cell's side reaches a full block", is_equal_approx(side_high, 2.0),
 		"side top %f" % side_high)
 
+	# A smooth slope (D102): a full source next to level 7 pulls its shared edge down to 1/8.
 	var step := Section.new()
 	step.set_block(0, 0, 0, BlockTable.WATER)
 	step.set_block(1, 0, 0, BlockTable.water_id(7))
 	var step_faces: Array = ChunkMesher.collect(step).get("water", [])
-	var band := _find_face(step_faces, Vector3(1, 0, 0), 0.125, 1.0)
-	_check("a step down to level 7 shows a band between the two surfaces", band, str(band))
-	_check("the lower block does not draw a face back at the higher one",
-		not _find_face(step_faces, Vector3(-1, 0, 0), 0.125, 1.0))
+	var high_corners := _corner_heights(step_faces, Vector3.UP)
+	_check("the shared edge of the higher block slopes down to the lower level",
+		_step_has_corner_at(high_corners, 1.0, 0.125), str(high_corners))
+	_check("the two surfaces meet with no wall between them",
+		not _has_face_at_plane(step_faces, Vector3(1, 0, 0), 1.0)
+		and not _has_face_at_plane(step_faces, Vector3(-1, 0, 0), 1.0))
+	var slope_faces := _find_sloped_top(step_faces)
+	_check("the higher top face is a sloped quad, not a flat slab", slope_faces,
+		str(high_corners))
 
 	var walled_water := Section.new()
 	walled_water.set_block(0, 0, 0, BlockTable.WATER)
@@ -289,6 +295,42 @@ func _run() -> void:
 	_finish()
 
 
+func _corner_heights(faces: Array, normal: Vector3) -> Array:
+	var heights: Array = []
+	for face in faces:
+		if face["normal"] == normal:
+			for corner: Vector3 in face["corners"]:
+				heights.append(corner.y)
+			break
+	return heights
+
+
+func _step_has_corner_at(heights: Array, high: float, low: float) -> bool:
+	var has_high := false
+	var has_low := false
+	for height: float in heights:
+		if is_equal_approx(height, high):
+			has_high = true
+		if is_equal_approx(height, low):
+			has_low = true
+	return has_high and has_low
+
+
+func _find_sloped_top(faces: Array) -> bool:
+	for face in faces:
+		if face["normal"] != Vector3.UP:
+			continue
+		var corners: Array = face["corners"]
+		var low := 1e9
+		var high := -1e9
+		for corner: Vector3 in corners:
+			low = minf(low, corner.y)
+			high = maxf(high, corner.y)
+		if high - low > 0.01:
+			return true
+	return false
+
+
 func _face_height(faces: Array, normal: Vector3) -> float:
 	for face in faces:
 		if face["normal"] == normal:
@@ -322,6 +364,19 @@ func _find_face(faces: Array, normal: Vector3, low_y: float, high_y: float) -> b
 			low = minf(low, corner.y)
 			high = maxf(high, corner.y)
 		if is_equal_approx(low, low_y) and is_equal_approx(high, high_y):
+			return true
+	return false
+
+
+func _has_face_at_plane(faces: Array, normal: Vector3, plane: float) -> bool:
+	for face in faces:
+		if face["normal"] != normal:
+			continue
+		var corners: Array = face["corners"]
+		var sum := 0.0
+		for corner: Vector3 in corners:
+			sum += corner.x if absf(normal.x) > 0.5 else corner.z
+		if is_equal_approx(sum / 4.0, plane):
 			return true
 	return false
 

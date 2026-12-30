@@ -62,6 +62,11 @@ func _run() -> void:
 					"got %d×%d" % [texture.get_width(), texture.get_height()])
 			_check("the material is named after its tile", material.resource_name == "stone",
 				material.resource_name)
+	var water_material := ChunkView._materials().get("water") as StandardMaterial3D
+	_check("water is translucent", water_material != null
+		and water_material.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA
+		and water_material.albedo_color.a < 1.0,
+		str(water_material.albedo_color if water_material != null else null))
 
 	var bodies := view.find_children("*", "StaticBody3D", true, false)
 	_check("the chunk has one static body", bodies.size() == 1, "got %d" % bodies.size())

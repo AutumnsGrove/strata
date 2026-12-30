@@ -188,6 +188,10 @@ static func _materials() -> Dictionary:
 		var path := BlockTable.tile_path(tile)
 		if ResourceLoader.exists(path):
 			material.albedo_texture = load(path) as Texture2D
+		if tile == "water":
+			# Translucent water (D102): you can see the lake bed and the blocks through it.
+			material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			material.albedo_color = Color(1.0, 1.0, 1.0, 0.62)
 		_shared_materials[tile] = material
 	return _shared_materials
 
