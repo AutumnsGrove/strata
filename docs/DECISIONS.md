@@ -360,3 +360,108 @@ they can be retuned in the scene file without touching a script.
 **2026-12-29.** Autumn's verdict on the S1 look: "once we are done here.... lets merge in and write a
 handoff for next session. we are done coding for today." S1 ships exactly as captured in
 `docs/CAPTURES.md`; the ladder moves to S2.
+
+## D55 — A chunk is a 16×16 column of 24 sections
+
+**2026-12-29.** Autumn's call for S2, settling the chunk shape on top of D46. One chunk is a
+16×16 column of blocks spanning the full world height (-64 to 319) as 24 sections of 16×16×16.
+The section is the data and mesh unit: 4096 block ids, meshed only when it holds something, with
+faces culled against its neighbours through a block accessor so S3 can hand it adjacent sections
+across the seam. World y maps to section `floor((y + 64) / 16)` and local y `(y + 64) % 16`.
+
+## D56 — The rest of the classic earth tiles, drafted in the S1 palette
+
+**2026-12-29.** For S2, Autumn asked for all six remaining D14 tiles drafted as 16×16 text grids
+and baked for review rather than settled hex-by-hex up front. Stone, cobble, sand, wood (bark side
+and ring top), leaves and water join grass, dirt and the player tiles in `textures/palette.txt`,
+picked to sit beside the S1 greens and browns. Water and leaves are recorded as non-opaque in the
+block table so their faces draw; water flow itself is S6.
+
+## D57 — Blocks are byte ids in a table; sections are 4096 bytes
+
+**2026-12-29.** Technical call for S2 (D6, D55). `BlockTable` gives every block a byte id (0 is
+air) and a record naming its top, side and bottom tile plus `opaque` (hides the neighbour's face)
+and `solid` (collides). `Section` holds one `PackedByteArray` of 4096 ids with out-of-range reads
+as air and refused writes; `Chunk` holds 24 sections and maps world y (-64..319) to a section and
+local y. All three are pure data with no node or tree dependency, tested headless over known
+blocks.
+
+## D58 — The section mesher culls faces through a neighbour accessor
+
+**2026-12-29.** Technical call for S2 (D55). `ChunkMesher.collect` walks the 4096 blocks of a
+section and emits a face only when the block in front of it is not opaque. The neighbour comes from
+the section when it is inside it and from a callable when it is outside, so the same code culls
+across section seams now and chunk seams in S3. Faces keep the winding and UVs of `BlockMesh` (its
+six faces are now shared in 0..1 block space), and `build` makes one ArrayMesh surface per tile
+that has faces, carrying that tile's material.
+
+## D59 — The S2 chunk is a fixed demo hill around sea level
+
+**2026-12-29.** Technical call for S2 (D6, D11). Until S3 brings seeded generation, the one chunk
+the player stands on is `DemoChunk`: a fixed 16×16 column, no seed and no noise, whose surface is
+`64 + round(2 * (sin(πx/8) + cos(πz/8)))` — a gentle hill from y 60 to 68. Each column is grass on
+top, three dirt under it and stone down to the world floor at -64. The height function and the
+layer rule are public so a headless test can check every column against known values.
+
+## D60 — A chunk view renders non-empty sections and collides from their meshes
+
+**2026-12-29.** Technical call for S2 (D6, D55, D58). `ChunkView` is the node layer over the pure
+chunk data: it places itself at the column's world origin (chunk position × 16 on x and z), builds
+one `MeshInstance3D` per non-empty section from `ChunkMesher` with nearest-filtered materials
+loaded from the baked tiles, and puts one `StaticBody3D` on layer 1 (`world`) carrying a trimesh
+collision shape per rendered section. Its neighbour lookup reads across section seams in the same
+column and treats air past the column's x/z edges until S3 passes adjacent chunks.
+
+## D61 — S2's main scene builds the demo chunk and spawns the player on it
+
+**2026-12-29.** Technical call for S2 (D47, D59, D60). `main.gd` builds `DemoChunk.build()` in
+`_ready`, wraps it in a `ChunkView` named `Chunk` at the origin, and puts the player on the surface
+of block (0, 0) — position (0.5, height + 1, 0.5), the centre of that block, the closest thing to
+D47's "x=0, z=0 on the surface" in a 16×16 column. The S1 `grass_block.tscn` scene and its test
+stay as the single-block proof (D48); the main scene no longer instances it.
+
+## D62 — S2 measured limits: chunk, faces, frame budget, test timeout
+
+**2026-12-29.** Technical call for S2, filling in the PLAN.md limits row with measurements on the
+M2 laptop (Godot 4.7.2 stable):
+
+- **Chunk dimensions:** 16×16 blocks footprint, 384 tall (24 sections of 16³) — D46 and D55.
+- **Faces per chunk:** the demo chunk renders 9 non-empty sections and 12,950 faces: 1,536 per
+  full section (sections 0–6), 1,592 for section 7 and 606 for section 8 where the hill breaks the
+  surface. A full section culled against opaque neighbours is 1,536 faces (6 × 256 boundary quads).
+- **Build cost:** chunk data 33 ms, meshing 0.51 s headless for the 9 sections (about 56 ms per
+  section). That is a load-time cost now; S5 streaming will have to stay inside a frame or move off
+  the main thread.
+- **Frame budget:** 60 fps, vsync-capped, at 1280×720 on Apple M2 — 60 warm-up frames in 0.98 s
+  (61 fps) with 16.7 ms per frame. The chunk is built once at load, so the steady state is a
+  handful of draw calls.
+- **Headless test timeout:** 60 s per test, enforced by `timeout 60` in `make test`
+  (`TEST_TIMEOUT`), so a script error that never reaches `quit()` fails instead of hanging.
+
+## D63 — S2 was accepted as-is
+
+**2026-12-29.** Autumn's verdict on the S2 look: "it all looks good!! unique artstyle. i like it".
+The demo chunk and the six drafted earth tiles (stone, cobble, sand, wood, leaves, water) ship
+exactly as captured in `docs/CAPTURES.md`; the ladder moves to S3.
+
+## D64 — Collision is built from solid blocks only
+
+**2026-12-29.** Fixes a pi-review finding on PR #2, superseding the collision half of D60.
+`ChunkView` built its trimesh shapes from the render mesh, which draws every block, so water
+(`solid: false`, D57) would have collided once S6 placed it. `ChunkMesher.collision_mesh` now
+emits faces of solid blocks only, culled against solid neighbours, and the view builds each
+section's collision shape from that — so water renders but does not collide, and a solid block
+beside water keeps its face. Covered by tests for water-only, stone beside water, touching stone
+and leaves.
+
+## D65 — The S2 face count is 9,056, measured through the seam accessor
+
+**2026-12-29.** Fixes a pi-review finding on PR #2, superseding the face figures in D62. D62
+counted faces with `ChunkMesher.face_count(section)` and no neighbour callable, so faces at
+section seams were counted as visible. Measured through `ChunkView`'s own accessor the demo chunk
+renders **9,056** faces: section 0 has 1,280 (sides and the exposed world-floor bottom), sections
+1–6 have 1,024 each (sides only; both ends culled by the sections above and below), section 7 has
+1,181 and section 8 has 451 where the hill breaks the surface. The 1,536 figure was a full
+section with air on all six sides; a full section walled in by opaque neighbours emits 0 faces, as
+the "walled in" test verifies. `chunk_view_test` now pins the demo chunk's rendered face count at
+9,056 so the recorded number cannot drift.

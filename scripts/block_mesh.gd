@@ -6,6 +6,9 @@ extends RefCounted
 ## Pure data: no node or tree dependency, so a headless test can build and inspect it.
 ## The cube is centred on the origin (-0.5..0.5), faces point outward, triangles are clockwise
 ## from outside (Godot's front-face winding), and every side quad is upright with v=0 at the top.
+##
+## The six faces are also exposed in 0..1 block space (`face_quads`), so the chunk mesher draws
+## faces with the same winding and UVs instead of keeping a second copy (D55).
 
 const HALF := 0.5
 
@@ -14,19 +17,43 @@ const SIDE := 1
 const BOTTOM := 2
 const SURFACE_COUNT := 3
 
-const _QUAD_UVS := [
+const QUAD_UVS := [
 	Vector2(0.0, 0.0),
 	Vector2(1.0, 0.0),
 	Vector2(1.0, 1.0),
 	Vector2(0.0, 1.0),
 ]
 
+## One entry per face of a unit cube sitting in the corner of 0..1 space: normal, which surface it
+## belongs to, and its four corners clockwise from outside (matching QUAD_UVS order).
+const _FACE_QUADS := [
+	{"normal": Vector3.UP, "surface": TOP,
+		"corners": [Vector3(0, 1, 0), Vector3(1, 1, 0), Vector3(1, 1, 1), Vector3(0, 1, 1)]},
+	{"normal": Vector3(0, 0, 1), "surface": SIDE,
+		"corners": [Vector3(0, 1, 1), Vector3(1, 1, 1), Vector3(1, 0, 1), Vector3(0, 0, 1)]},
+	{"normal": Vector3(0, 0, -1), "surface": SIDE,
+		"corners": [Vector3(1, 1, 0), Vector3(0, 1, 0), Vector3(0, 0, 0), Vector3(1, 0, 0)]},
+	{"normal": Vector3(1, 0, 0), "surface": SIDE,
+		"corners": [Vector3(1, 1, 1), Vector3(1, 1, 0), Vector3(1, 0, 0), Vector3(1, 0, 1)]},
+	{"normal": Vector3(-1, 0, 0), "surface": SIDE,
+		"corners": [Vector3(0, 1, 0), Vector3(0, 1, 1), Vector3(0, 0, 1), Vector3(0, 0, 0)]},
+	{"normal": Vector3.DOWN, "surface": BOTTOM,
+		"corners": [Vector3(0, 0, 1), Vector3(1, 0, 1), Vector3(1, 0, 0), Vector3(0, 0, 0)]},
+]
+
+
+static func face_quads() -> Array:
+	return _FACE_QUADS
+
 
 static func build(top: Material, side: Material, bottom: Material) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
-	_add_surface(mesh, top, [_top_face()])
-	_add_surface(mesh, side, [_south_face(), _north_face(), _east_face(), _west_face()])
-	_add_surface(mesh, bottom, [_bottom_face()])
+	var by_surface: Array = [[], [], []]
+	for face in _FACE_QUADS:
+		by_surface[face["surface"]].append(face)
+	_add_surface(mesh, top, by_surface[TOP])
+	_add_surface(mesh, side, by_surface[SIDE])
+	_add_surface(mesh, bottom, by_surface[BOTTOM])
 	return mesh
 
 
@@ -35,14 +62,16 @@ static func _add_surface(mesh: ArrayMesh, material: Material, faces: Array) -> v
 	var normals := PackedVector3Array()
 	var uvs := PackedVector2Array()
 	var indices := PackedInt32Array()
+	var centre := Vector3(HALF, HALF, HALF)
 	for face in faces:
 		var normal: Vector3 = face["normal"]
-		var corners: Array[Vector3] = face["corners"]
+		var corners: Array = face["corners"]
 		var base := vertices.size()
 		for corner in 4:
-			vertices.append(corners[corner])
+			var point: Vector3 = corners[corner]
+			vertices.append(point - centre)
 			normals.append(normal)
-			uvs.append(_QUAD_UVS[corner])
+			uvs.append(QUAD_UVS[corner])
 		indices.append(base)
 		indices.append(base + 1)
 		indices.append(base + 2)
@@ -57,38 +86,3 @@ static func _add_surface(mesh: ArrayMesh, material: Material, faces: Array) -> v
 	arrays[Mesh.ARRAY_INDEX] = indices
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	mesh.surface_set_material(mesh.get_surface_count() - 1, material)
-
-
-static func _face(normal: Vector3, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> Dictionary:
-	var corners: Array[Vector3] = [a, b, c, d]
-	return {"normal": normal, "corners": corners}
-
-
-static func _top_face() -> Dictionary:
-	var h := HALF
-	return _face(Vector3.UP, Vector3(-h, h, -h), Vector3(h, h, -h), Vector3(h, h, h), Vector3(-h, h, h))
-
-
-static func _bottom_face() -> Dictionary:
-	var h := HALF
-	return _face(Vector3.DOWN, Vector3(-h, -h, h), Vector3(h, -h, h), Vector3(h, -h, -h), Vector3(-h, -h, -h))
-
-
-static func _south_face() -> Dictionary:
-	var h := HALF
-	return _face(Vector3(0, 0, 1), Vector3(-h, h, h), Vector3(h, h, h), Vector3(h, -h, h), Vector3(-h, -h, h))
-
-
-static func _north_face() -> Dictionary:
-	var h := HALF
-	return _face(Vector3(0, 0, -1), Vector3(h, h, -h), Vector3(-h, h, -h), Vector3(-h, -h, -h), Vector3(h, -h, -h))
-
-
-static func _east_face() -> Dictionary:
-	var h := HALF
-	return _face(Vector3(1, 0, 0), Vector3(h, h, h), Vector3(h, h, -h), Vector3(h, -h, -h), Vector3(h, -h, h))
-
-
-static func _west_face() -> Dictionary:
-	var h := HALF
-	return _face(Vector3(-1, 0, 0), Vector3(-h, h, -h), Vector3(-h, h, h), Vector3(-h, -h, h), Vector3(-h, -h, -h))

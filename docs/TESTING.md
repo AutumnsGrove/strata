@@ -3,7 +3,9 @@
 ## The gate
 
 - `make test` runs every `tests/*_test.gd`, each in its own headless Godot process:
-  `godot --headless --path . --script res://tests/<name>_test.gd`.
+  `godot --headless --path . --script res://tests/<name>_test.gd`, bounded by `timeout 60`
+  (`TEST_TIMEOUT`, D62). A script error before `quit()` leaves a headless test alive forever, so
+  the bound is what turns a hang into a failure.
 - `make check` = `make test` + `make guard`. It is what the pre-commit hook, CI and a push require.
 - `make validate` = `gda scene validate` + `gda scene preflight` of the main scene, read for its verdict
   (`valid` and `started`), not its exit code. Local tooling only; gda is not installed in CI, where the
