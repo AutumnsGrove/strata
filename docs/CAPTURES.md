@@ -98,8 +98,9 @@ valid and clean. The capture script selects the water slot so the held-item prev
 
 | Shot | What it shows |
 |---|---|
-| `s6-waterfall.png` | A cobble gutter high in the sky pouring a translucent blue column into a walled cobble basin over the lake; you can see the cobble rim and the water surface stepped down inside the basin, with the terrain and lake behind. |
+| `s6-waterfall.png` | A cobble gutter high in the sky pouring a translucent blue column into a walled cobble basin over the lake; you can see the cobble rim and the water surface stepped down inside the basin, with the terrain and lake behind. Re-captured after D103: the column meets the pool at the landing with no gap on the cobble floor. |
 | `s6-levels.png` | A 12-block cobble channel seen from above: the water surface runs along the trough and slopes down level by level from the source end to the dry end. |
 | `s6-flow.png` | First person at the foot of the waterfall inside the basin: the translucent falling column, the water spreading across the cobble floor with smooth slopes at the edges, and a water block in hand. |
 
-**Verdict:** awaiting Autumn.
+**Verdict (2026-12-30, D104):** "u fixed it ! nice work" — accepted after the look pass (D102)
+and the landing fix (D103).
