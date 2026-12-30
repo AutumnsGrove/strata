@@ -61,10 +61,16 @@ static func sweep(data: WorldData, pos: Vector3i, was_id: int) -> Array[Vector3i
 	var seeds: Array[Vector3i] = []
 	if was_id == BlockTable.PORTAL:
 		seeds.append(pos)
-	for direction in _SIX:
-		var neighbour := pos + direction
-		if data.get_block(neighbour.x, neighbour.y, neighbour.z) == BlockTable.PORTAL:
-			seeds.append(neighbour)
+	# Look at all 26 surrounding cells, not just the six faces: a frame's corner block only
+	# touches the opening diagonally (e.g. bottom-left corner to the opening's bottom-left cell).
+	for dx in range(-1, 2):
+		for dy in range(-1, 2):
+			for dz in range(-1, 2):
+				if dx == 0 and dy == 0 and dz == 0:
+					continue
+				var neighbour := pos + Vector3i(dx, dy, dz)
+				if data.get_block(neighbour.x, neighbour.y, neighbour.z) == BlockTable.PORTAL:
+					seeds.append(neighbour)
 	for seed in seeds:
 		var component := _portal_component(data, seed)
 		if component.is_empty():

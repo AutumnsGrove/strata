@@ -121,6 +121,17 @@ func _run() -> void:
 	_check("the other portal cells are air",
 		data.get_block(31, HIGH + 42, 8) == BlockTable.AIR)
 
+	# A frame corner only touches the opening diagonally: breaking it still puts the portal out.
+	_make_frame(data, 70, HIGH + 40, 8, 2, 3, BlockTable.DARK_BRICK, BlockTable.DARK_METAL)
+	Portal.light(data, Vector3i(70, HIGH + 40, 8))
+	data.set_block(69, HIGH + 39, 8, BlockTable.AIR)
+	var changed_corner := Portal.sweep(data, Vector3i(69, HIGH + 39, 8), BlockTable.DARK_METAL)
+	_check("breaking a frame corner puts the portal out", changed_corner.size() == 6,
+		"%d cells" % changed_corner.size())
+	_check("the portal cells are air after a corner break",
+		data.get_block(70, HIGH + 40, 8) == BlockTable.AIR
+		and data.get_block(71, HIGH + 42, 8) == BlockTable.AIR)
+
 	_make_frame(data, 50, HIGH + 40, 8, 2, 3, BlockTable.DARK_BRICK)
 	Portal.light(data, Vector3i(50, HIGH + 40, 8))
 	data.set_block(53, HIGH + 40, 8, BlockTable.COBBLE)

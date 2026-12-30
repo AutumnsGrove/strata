@@ -204,6 +204,9 @@ func teleport(player: Node3D) -> bool:
 		(player as CharacterBody3D).velocity = Vector3.ZERO
 	world.update_around(landing)
 	world.prime(landing, ARRIVAL_PRIME_RADIUS)
+	# Arrival generation may have happened before the dimension became active (find_lit_near,
+	# build_portal), so those chunks never fired `chunk_generated`: wake their edits' water now.
+	world.resume_water()
 	dirty = true
 	portal_armed = false
 	apply_dimension()

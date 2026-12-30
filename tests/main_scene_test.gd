@@ -248,6 +248,28 @@ func _run() -> void:
 			and saved_dims.has(DimensionTable.OVERWORLD)
 			and saved_dims.has(DimensionTable.DARK), str(saved_dims.keys()))
 
+		# Water edits already in the destination dimension must wake on arrival (pi-review fix):
+		# put a water source near the return portal while the overworld is inactive.
+		var ow_data: WorldData = portal_world.datas[DimensionTable.OVERWORLD]
+		var source := Vector3i(-1, 0, -1)
+		var ow_ground := 0
+		for oz in range(0, 14):
+			for ox in range(0, 14):
+				var high: int = ow_data.gen.height_at(ox, oz)
+				if high != ow_data.gen.height_at(ox + 1, oz):
+					continue
+				if ow_data.gen.block_at(ox, high + 1, oz) != BlockTable.AIR:
+					continue
+				if ow_data.gen.block_at(ox + 1, high + 1, oz) != BlockTable.AIR:
+					continue
+				source = Vector3i(ox, high + 1, oz)
+				ow_ground = high
+				break
+			if source.x >= 0:
+				break
+		_check("found flat dry ground for the waiting water", source.x >= 0, str(source))
+		ow_data.set_block(source.x, source.y, source.z, BlockTable.WATER)
+
 		# The dark portal sends the player back to the overworld near the first portal.
 		var dark_portal := Portal.find_lit_near(portal_world.data, portal_cell.x, portal_cell.z)
 		var dark_cell: Vector3i = dark_portal["cell"]
@@ -269,6 +291,16 @@ func _run() -> void:
 			absf(player.position.x - (float(portal_cell.x) + 0.5)) < 2.0
 			and absf(player.position.z - (float(portal_cell.z) + 0.5)) < 2.0,
 			str(player.position))
+		var overworld_sim: WaterSim = portal_world.waters[DimensionTable.OVERWORLD]
+		_check("arrival wakes water edits already in the destination",
+			overworld_sim.pending_count() > 0, "pending %d" % overworld_sim.pending_count())
+		var spread_guard := 0
+		while overworld_sim.pending_count() > 0 and spread_guard < 20:
+			portal_world.tick_water()
+			spread_guard += 1
+		_check("the waiting water spreads after arrival",
+			portal_world.get_block(source.x + 1, source.y, source.z) == BlockTable.water_id(1),
+			"got %d" % portal_world.get_block(source.x + 1, source.y, source.z))
 
 	# Returning to the list saves unsaved edits first (D95).
 	if main.world != null:
