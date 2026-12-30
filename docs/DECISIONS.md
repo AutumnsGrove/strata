@@ -790,3 +790,17 @@ fails to parse, so `make test` printed the parse error and counted the test as p
 test loop now captures each test's output and fails on a non-zero exit or timeout, fails if the
 output contains `SCRIPT ERROR`, and requires the test to print its `N passed, 0 failed` line.
 Verified by a scratch test with an undeclared identifier, which now fails `make test`.
+
+## D97 — S6 scope: classic water levels, infinite sources, a fixed tick over dirty cells
+
+**2026-12-30.** Autumn's calls for S6 (D21):
+
+- **Classic levels with lowered surfaces.** Water is a source (level 0) plus seven flowing levels
+  (1–7); a falling column (water above) renders full height, and a flowing surface renders lower
+  for weaker levels — source/falling 8/8, level 1 at 7/8 down to level 7 at 1/8.
+- **Classic infinite sources.** Placing water makes a source; two horizontally adjacent sources
+  with solid ground below turn flowing water into a new source, and removing a source lets the
+  flow recede.
+- **Fixed tick over dirty cells.** The water simulation steps at a fixed tick (5 per second) and
+  only re-evaluates cells near what changed, so a big lake costs nothing at rest and a flow only
+  touches what it reaches.
