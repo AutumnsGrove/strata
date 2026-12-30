@@ -360,3 +360,11 @@ they can be retuned in the scene file without touching a script.
 **2026-12-29.** Autumn's verdict on the S1 look: "once we are done here.... lets merge in and write a
 handoff for next session. we are done coding for today." S1 ships exactly as captured in
 `docs/CAPTURES.md`; the ladder moves to S2.
+
+## D55 — A chunk is a 16×16 column of 24 sections
+
+**2026-12-29.** Autumn's call for S2, settling the chunk shape on top of D46. One chunk is a
+16×16 column of blocks spanning the full world height (-64 to 319) as 24 sections of 16×16×16.
+The section is the data and mesh unit: 4096 block ids, meshed only when it holds something, with
+faces culled against its neighbours through a block accessor so S3 can hand it adjacent sections
+across the seam. World y maps to section `floor((y + 64) / 16)` and local y `(y + 64) % 16`.
