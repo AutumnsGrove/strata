@@ -453,3 +453,15 @@ emits faces of solid blocks only, culled against solid neighbours, and the view 
 section's collision shape from that — so water renders but does not collide, and a solid block
 beside water keeps its face. Covered by tests for water-only, stone beside water, touching stone
 and leaves.
+
+## D65 — The S2 face count is 9,056, measured through the seam accessor
+
+**2026-12-29.** Fixes a pi-review finding on PR #2, superseding the face figures in D62. D62
+counted faces with `ChunkMesher.face_count(section)` and no neighbour callable, so faces at
+section seams were counted as visible. Measured through `ChunkView`'s own accessor the demo chunk
+renders **9,056** faces: section 0 has 1,280 (sides and the exposed world-floor bottom), sections
+1–6 have 1,024 each (sides only; both ends culled by the sections above and below), section 7 has
+1,181 and section 8 has 451 where the hill breaks the surface. The 1,536 figure was a full
+section with air on all six sides; a full section walled in by opaque neighbours emits 0 faces, as
+the "walled in" test verifies. `chunk_view_test` now pins the demo chunk's rendered face count at
+9,056 so the recorded number cannot drift.
