@@ -1,15 +1,17 @@
 extends SceneTree
 
-## Drives S3 windowed and captures 1:1 PNGs into screenshots/ (gitignored).
+## Drives S4 windowed and captures 1:1 PNGs into screenshots/ (gitignored).
 ##
 ## Run: godot --path . --script res://tools/capture.gd
-## Bounded: it quits after the last capture, and never leaves a window open.
+## Bounded: it quits after the last capture, and never leaves a window open. It uses its own
+## throwaway worlds folder and settings file so the real user:// data is never touched.
 
 const OUT_DIR := "res://screenshots"
 const WINDOW_SIZE := Vector2i(1280, 720)
 const SETTLE_FRAMES := 6
 const EYE_HEIGHT := 1.6
-const NIGHT_TIME := 810.0
+const CAPTURE_WORLDS := "user://capture_worlds"
+const CAPTURE_SETTINGS := "user://capture_settings.tmp"
 
 
 func _init() -> void:
@@ -18,127 +20,93 @@ func _init() -> void:
 
 func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT_DIR))
+	_wipe(CAPTURE_WORLDS)
+	_remove(CAPTURE_SETTINGS)
 	var main := load("res://scenes/main.tscn").instantiate() as Node3D
+	main.set("settings_path", CAPTURE_SETTINGS)
+	main.set("world_store_path", CAPTURE_WORLDS)
 	root.add_child(main)
 	root.size = WINDOW_SIZE
-	var player := main.get_node("Player") as Player
-	var day_night := main.get_node("DayNight") as DayNight
-	var world := main.get_node("World") as World
-	var hud := main.get_node("Hud") as Hud
+	await _settle()
+	await _settle()
+
+	# The world list at launch: empty list, new world form filled in with seed 2.
+	var world_list := main.get_node("WorldList") as WorldList
+	world_list.name_field.text = "Strata Demo"
+	world_list.seed_field.text = "2"
+	await _settle()
+	await _capture("s4-new-world.png")
+
+	# Create it: the world starts at spawn facing the lake.
+	world_list.create_button.pressed.emit()
+	await _settle()
 	await _settle()
 	await _warmup()
-
-	# Spawn: first person on the grass at the origin, facing the lake to the south-west.
+	var player := main.get_node("Player") as Player
+	var world := main.get_node("World") as World
+	var hud := main.get_node("Hud") as Hud
 	player.pitch = -0.12
 	player.look(Vector2.ZERO)
+	world.update_around(player.global_position)
 	world.flush()
 	await _settle()
-	await _capture("s3-spawn.png")
+	await _capture("s4-spawn.png")
 
-	# Vista: flying above the terrain looking out over hills, lakes and trees.
-	_teleport(player, world, Vector3(-10.0, 96.0, -10.0), Vector3(48.0, 60.0, 48.0))
-	await _settle()
-	await _capture("s3-vista.png")
-
-	# Lake: the nearest lake shore, looking across the water.
-	var shore := _find_lake_shore(world.data.gen)
-	if shore.x != 9999:
-		var lake_height := world.data.gen.height_at(shore.x, shore.y)
-		_teleport(player, world, Vector3(shore.x + 0.5, float(lake_height + 3), shore.y + 0.5),
-			Vector3(shore.x + 6.0, float(WorldGen.SEA_LEVEL), shore.y + 6.0))
-		await _settle()
-		await _capture("s3-lake.png")
-
-	# Tree: a tree near spawn, seen from the ground.
-	var tree := _find_tree(world.data.gen)
-	if not tree.is_empty():
-		var tx: int = tree["x"]
-		var tz: int = tree["z"]
-		var base: int = tree["base"]
-		var top: int = tree["top"]
-		_teleport(player, world, Vector3(tx + 4.5, float(base + 1), tz + 4.5),
-			Vector3(tx + 0.5, float((base + top) * 0.5 + 0.5), tz + 0.5))
-		await _settle()
-		await _capture("s3-tree.png")
-
-	# Edit: break a few blocks and place a small cobble and wood stack beside spawn.
+	# Edit the world: a cobble-and-wood stack and a hole broken into the hillside.
 	var spawn_height := world.data.gen.height_at(0, 0)
-	_teleport(player, world, Vector3(0.5, float(spawn_height + 1), 0.5), Vector3(5.0, 69.0, 5.0))
 	var ground := world.data.gen.height_at(4, 4)
 	world.set_block(4, ground, 4, BlockTable.AIR)
 	world.set_block(5, ground, 4, BlockTable.COBBLE)
 	world.set_block(5, ground + 1, 4, BlockTable.COBBLE)
 	world.set_block(6, ground, 4, BlockTable.WOOD)
 	world.set_block(6, ground + 1, 4, BlockTable.WOOD)
-	world.set_block(6, ground + 2, 4, BlockTable.WOOD)
 	world.set_block(7, ground, 4, BlockTable.SAND)
 	hud.hotbar.select(3)
-	world.flush()
-	await _settle()
-	await _capture("s3-edit.png")
-
-	# Palette: E open, searching for stone.
-	hud.open_palette()
-	hud.search_field.text = "sto"
-	hud._refresh_palette()
-	await _settle()
-	await _capture("s3-palette.png")
-	hud.close_palette()
-	await _settle()
-
-	# Held item: first person with cobble in hand, the mini block in the lower-right corner.
 	_fly_to(player, Vector3(0.5, float(spawn_height + 1), 0.5))
-	_aim_at(player, Vector3(-14.0, 66.0, 14.0))
-	hud.hotbar.select(3)
+	_aim_at(player, Vector3(5.5, float(ground), 4.5))
 	world.update_around(player.global_position)
 	world.flush()
 	await _settle()
-	await _capture("s3-held.png")
+	await _capture("s4-edits.png")
 
-	# Night over the same spawn view.
-	_teleport(player, world, Vector3(0.5, float(spawn_height + 2), 0.5), Vector3(14.0, 66.0, 14.0))
-	day_night.time = NIGHT_TIME
-	day_night.apply()
+	# Save, then back to the world list and create a second world so the list has two rows.
+	main.save_world()
+	main.show_world_list()
 	await _settle()
-	await _capture("s3-night.png")
+	var list_again := main.get_node("WorldList") as WorldList
+	list_again.name_field.text = "Quarry"
+	list_again.seed_field.text = "7"
+	list_again.create_button.pressed.emit()
+	await _settle()
+	await _settle()
+	main.show_world_list()
+	await _settle()
+	await _settle()
+	var list_shot := main.get_node("WorldList") as WorldList
+	await _capture("s4-world-list.png")
+
+	# Load the edited world back from the list: the edits are still there.
+	for index in list_shot.load_buttons.size():
+		if list_shot.row_labels[index].text.find("Strata Demo") >= 0:
+			list_shot.load_buttons[index].pressed.emit()
+			break
+	await _settle()
+	await _settle()
+	player = main.get_node("Player") as Player
+	var reloaded := main.get_node("World") as World
+	print("capture: reloaded %d edits" % reloaded.data.edited_count())
+	_fly_to(player, Vector3(0.5, float(spawn_height + 1), 0.5))
+	_aim_at(player, Vector3(5.5, float(ground), 4.5))
+	reloaded.update_around(player.global_position)
+	reloaded.flush()
+	await _settle()
+	await _capture("s4-reloaded.png")
 
 	main.queue_free()
 	await process_frame
+	_wipe(CAPTURE_WORLDS)
+	_remove(CAPTURE_SETTINGS)
 	quit(0)
-
-
-func _find_lake_shore(gen: WorldGen) -> Vector2i:
-	for radius in range(8, 48):
-		for dz in range(-radius, radius + 1):
-			for dx in range(-radius, radius + 1):
-				if maxi(absi(dx), absi(dz)) != radius:
-					continue
-				var x := dx
-				var z := dz
-				if gen.height_at(x, z) < WorldGen.SEA_LEVEL:
-					continue
-				if gen.height_at(x, z) > WorldGen.SEA_LEVEL + 2:
-					continue
-				for step in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-					if gen.height_at(x + step.x, z + step.y) < WorldGen.SEA_LEVEL - 1:
-						return Vector2i(x, z)
-	return Vector2i(9999, 9999)
-
-
-func _find_tree(gen: WorldGen) -> Dictionary:
-	for cz in range(-2, 3):
-		for cx in range(-2, 3):
-			var tree := gen.tree_in_cell(Vector2i(cx, cz))
-			if not tree.is_empty():
-				return tree
-	return {}
-
-
-func _teleport(player: Player, world: World, position: Vector3, target: Vector3) -> void:
-	_fly_to(player, position)
-	_aim_at(player, target)
-	world.update_around(player.global_position)
-	world.flush()
 
 
 func _fly_to(player: Player, position: Vector3) -> void:
@@ -157,7 +125,6 @@ func _aim_at(player: Player, target: Vector3) -> void:
 
 
 func _warmup() -> void:
-	# The first frames include the chunk build and shader compilation, so measure fps after them.
 	var started := Time.get_ticks_usec()
 	var frames := 60
 	for frame in frames:
@@ -177,3 +144,22 @@ func _capture(filename: String) -> void:
 	var path := ProjectSettings.globalize_path("%s/%s" % [OUT_DIR, filename])
 	var error := image.save_png(path)
 	print("capture: %s %s error=%d" % [filename, image.get_size(), error])
+
+
+func _remove(path: String) -> void:
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+func _wipe(dir: String) -> void:
+	var absolute := ProjectSettings.globalize_path(dir)
+	if not DirAccess.dir_exists_absolute(absolute):
+		return
+	var access := DirAccess.open(absolute)
+	if access == null:
+		return
+	for name in access.get_directories():
+		_wipe(dir + "/" + name)
+	for name in access.get_files():
+		DirAccess.remove_absolute(absolute + "/" + name)
+	DirAccess.remove_absolute(absolute)
