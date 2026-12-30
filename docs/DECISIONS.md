@@ -678,3 +678,10 @@ turned the top face away from the viewer (so only the front read), and at z −0
 was clipped by the right screen edge by perspective. Final: scale 0.31 at camera-local
 (0.78, −0.58, −1.1), rotation (0.28, −0.6, 0) — top, front and right faces all visible, fully in
 frame just above the hotbar.
+
+## D86 — The held block turns another 30° left
+
+**2026-12-30.** Autumn's last angle pass on the held item (D85): "it's still a bit flat looking,
+maybe it needs like 30 degrees to the left" — accepted as "that looks better". Rotation is now
+(0.32, −1.05, 0) at scale 0.31 and camera-local (0.78, −0.58, −1.1), showing the top, front and
+right faces clearly as a 3D block.
