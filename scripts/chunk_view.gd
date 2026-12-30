@@ -132,6 +132,33 @@ func _add_render(index: int, offset: Vector3, mesh: ArrayMesh) -> void:
 	add_child(instance)
 
 
+## Rebuild just one section in place (used when water flows or a block changes): removes that
+## section's mesh and collision, re-checks whether it is hidden, and builds it again.
+func rebuild_section(index: int) -> void:
+	if chunk == null or body == null or index < 0 or index >= Chunk.SECTIONS:
+		rebuild()
+		return
+	var label := "Section_%d" % index
+	for node in find_children(label, "MeshInstance3D", false, false):
+		remove_child(node)
+		node.queue_free()
+	for node in body.find_children(label, "CollisionShape3D", false, false):
+		body.remove_child(node)
+		node.queue_free()
+	var section := chunk.sections[index]
+	if section.is_empty():
+		return
+	var render_hidden := _hidden(index, false)
+	var collision_hidden := _hidden(index, true)
+	if render_hidden and collision_hidden:
+		return
+	_render_hidden.resize(Chunk.SECTIONS)
+	_collision_hidden.resize(Chunk.SECTIONS)
+	_render_hidden[index] = render_hidden
+	_collision_hidden[index] = collision_hidden
+	_build_section(index)
+
+
 func _add_collision(index: int, offset: Vector3, solid: ArrayMesh) -> void:
 	if solid.get_surface_count() == 0:
 		return

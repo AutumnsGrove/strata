@@ -17,12 +17,16 @@ signal block_changed(x: int, y: int, z: int, id: int)
 const NEIGHBOURS: Array[Vector2i] = [
 	Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1),
 ]
+## D97: the water simulation ticks five times a second.
+const WATER_TICK_SECONDS := 0.2
 
 @export var seed: int = 0
 @export var view_distance: int = 8
 @export var load_budget_ms: float = 6.0
 
 var data: WorldData
+var water: WaterSim
+var water_elapsed := 0.0
 var views: Dictionary = {}
 var pending: Array[Vector2i] = []
 var center := Vector2i(999999, 999999)
@@ -35,6 +39,8 @@ var _building_view: ChunkView
 func _ready() -> void:
 	if data == null:
 		data = WorldData.new(seed)
+	if water == null:
+		water = WaterSim.new(data)
 
 
 ## Point the world at a seed (before or after entering the tree).
@@ -42,6 +48,8 @@ func setup(world_seed: int, distance: int = 8) -> void:
 	seed = world_seed
 	view_distance = distance
 	data = WorldData.new(world_seed)
+	water = WaterSim.new(data)
+	water_elapsed = 0.0
 	for view in views.values():
 		(view as Node).queue_free()
 	views.clear()
@@ -86,11 +94,18 @@ func flush() -> void:
 		pass
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if load_budget_ms <= 0.0:
+		if water != null and water.pending_count() > 0 and delta > 0.0:
+			_tick_water_from(delta)
 		return
-	if _building_view == null and pending.is_empty():
-		return
+	if _building_view != null or not pending.is_empty():
+		_stream_with_budget()
+	if water != null and water.pending_count() > 0 and delta > 0.0:
+		_tick_water_from(delta)
+
+
+func _stream_with_budget() -> void:
 	var started := Time.get_ticks_usec()
 	var budget := int(load_budget_ms * 1000.0)
 	while true:
@@ -233,6 +248,8 @@ func get_block(x: int, y: int, z: int) -> int:
 func set_block(x: int, y: int, z: int, id: int) -> bool:
 	if not data.set_block(x, y, z, id):
 		return false
+	if water != null:
+		water.mark_dirty(x, y, z)
 	block_changed.emit(x, y, z, id)
 	var position_chunk := WorldData.chunk_position_of(x, z)
 	_rebuild_at(position_chunk)
@@ -247,6 +264,58 @@ func set_block(x: int, y: int, z: int, id: int) -> bool:
 	elif local_z == Section.SIZE - 1:
 		_rebuild_at(position_chunk + Vector2i(0, 1))
 	return true
+
+
+## Advance the water simulation by `delta` seconds of fixed ticks (D97).
+func _tick_water_from(delta: float) -> void:
+	water_elapsed += delta
+	var ticks := 0
+	while water_elapsed >= WATER_TICK_SECONDS and ticks < 8:
+		water_elapsed -= WATER_TICK_SECONDS
+		ticks += 1
+		if not tick_water():
+			break
+
+
+## One water tick: step the sim and rebuild the sections its changes touched. Returns true when
+## something changed.
+func tick_water() -> bool:
+	if water == null:
+		return false
+	var changed := water.step()
+	if changed.is_empty():
+		return false
+	var sections := {}
+	for cell in changed:
+		_mark_section_dirty(sections, cell)
+	for key: Vector3i in sections:
+		var view := view_at(Vector2i(key.x, key.y))
+		if view != null:
+			view.rebuild_section(key.z)
+	for cell in changed:
+		block_changed.emit(cell.x, cell.y, cell.z, data.get_block(cell.x, cell.y, cell.z))
+	return true
+
+
+## Queue the section holding a changed cell, plus any section next to it across a seam.
+func _mark_section_dirty(sections: Dictionary, cell: Vector3i) -> void:
+	var position_chunk := WorldData.chunk_position_of(cell.x, cell.z)
+	var section_index := Chunk.section_for_y(cell.y)
+	var local_x := WorldData.local_x(cell.x)
+	var local_z := WorldData.local_x(cell.z)
+	sections[Vector3i(position_chunk.x, position_chunk.y, section_index)] = true
+	if local_x == 0:
+		sections[Vector3i(position_chunk.x - 1, position_chunk.y, section_index)] = true
+	elif local_x == Section.SIZE - 1:
+		sections[Vector3i(position_chunk.x + 1, position_chunk.y, section_index)] = true
+	if local_z == 0:
+		sections[Vector3i(position_chunk.x, position_chunk.y - 1, section_index)] = true
+	elif local_z == Section.SIZE - 1:
+		sections[Vector3i(position_chunk.x, position_chunk.y + 1, section_index)] = true
+	if section_index > 0:
+		sections[Vector3i(position_chunk.x, position_chunk.y, section_index - 1)] = true
+	if section_index < Chunk.SECTIONS - 1:
+		sections[Vector3i(position_chunk.x, position_chunk.y, section_index + 1)] = true
 
 
 func _rebuild_at(position_chunk: Vector2i) -> void:

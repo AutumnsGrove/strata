@@ -108,6 +108,30 @@ func _run() -> void:
 	shore_view.queue_free()
 	await process_frame
 
+	# Rebuilding one section in place (D101): removing a section's only block drops its mesh.
+	var single := Chunk.new(Vector2i.ZERO)
+	single.set_block(0, 64, 0, BlockTable.STONE)
+	var single_view := ChunkView.new()
+	single_view.show_chunk(single, null)
+	root.add_child(single_view)
+	await process_frame
+	_check("the single-block section has a mesh and a shape",
+		single_view.find_children("*", "MeshInstance3D", true, false).size() == 1
+		and single_view.find_children("*", "CollisionShape3D", true, false).size() == 1)
+	single.set_block(0, 64, 0, BlockTable.AIR)
+	single_view.rebuild_section(8)
+	_check("rebuilding the section drops its mesh",
+		single_view.find_children("*", "MeshInstance3D", true, false).is_empty())
+	_check("rebuilding the section drops its collision shape",
+		single_view.find_children("*", "CollisionShape3D", true, false).is_empty())
+	single.set_block(1, 64, 0, BlockTable.WATER)
+	single_view.rebuild_section(8)
+	_check("rebuilding the section picks up new water",
+		single_view.find_children("*", "MeshInstance3D", true, false).size() == 1
+		and single_view.find_children("*", "CollisionShape3D", true, false).is_empty())
+	single_view.queue_free()
+	await process_frame
+
 	# Two blocks either side of the section 8/9 seam: 12 faces minus the two facing each other.
 	var seam := Chunk.new(Vector2i.ZERO)
 	seam.set_block(0, 79, 0, BlockTable.STONE)

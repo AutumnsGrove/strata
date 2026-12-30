@@ -837,3 +837,15 @@ texture clipped to match), and where water meets lower water the higher block dr
 between the two surfaces instead of a full side. Faces are culled against opaque blocks and
 equal-or-higher water; the bottom stays against air. Collision never includes water because it is
 not a solid block (D64).
+
+## D101 — The world ticks water and rebuilds only the sections it touches
+
+**2026-12-30.** Technical call for S6 (D97, D99, D100). `World` owns a `WaterSim` over its data:
+every `set_block` marks the cell and its neighbours dirty, and `_process` advances the sim at five
+ticks a second (`WATER_TICK_SECONDS`, at most eight ticks per frame). `tick_water` steps the sim
+and, for each changed cell, rebuilds just the affected chunk section — and any section across a
+seam or above/below — through `ChunkView.rebuild_section`, which replaces that section's mesh and
+collision in place. Each changed cell emits `block_changed`, so main's dirty flag and the autosave
+pick up flowing water, and because the sim writes through `WorldData.set_block`, flowing water is
+saved in the edit list like any other change and a water that dries back to air forgets its edit.
+A quiet sim has nothing queued and costs nothing per frame.
