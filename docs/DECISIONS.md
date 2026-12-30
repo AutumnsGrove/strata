@@ -402,3 +402,12 @@ the player stands on is `DemoChunk`: a fixed 16×16 column, no seed and no noise
 `64 + round(2 * (sin(πx/8) + cos(πz/8)))` — a gentle hill from y 60 to 68. Each column is grass on
 top, three dirt under it and stone down to the world floor at -64. The height function and the
 layer rule are public so a headless test can check every column against known values.
+
+## D60 — A chunk view renders non-empty sections and collides from their meshes
+
+**2026-12-29.** Technical call for S2 (D6, D55, D58). `ChunkView` is the node layer over the pure
+chunk data: it places itself at the column's world origin (chunk position × 16 on x and z), builds
+one `MeshInstance3D` per non-empty section from `ChunkMesher` with nearest-filtered materials
+loaded from the baked tiles, and puts one `StaticBody3D` on layer 1 (`world`) carrying a trimesh
+collision shape per rendered section. Its neighbour lookup reads across section seams in the same
+column and treats air past the column's x/z edges until S3 passes adjacent chunks.

@@ -1,0 +1,146 @@
+extends SceneTree
+
+## S2: the chunk view renders one chunk column. Only non-empty sections get a MeshInstance3D and a
+## trimesh collision shape on the world layer; each section's mesh culls faces across the seam to
+## the section above and below; materials are nearest-filtered 16×16 tiles.
+##
+## Run: godot --headless --path . --script res://tests/chunk_view_test.gd
+
+var _passed := 0
+var _failed := 0
+
+
+func _init() -> void:
+	call_deferred("_run")
+
+
+func _run() -> void:
+	var empty := Chunk.new(Vector2i.ZERO)
+	var empty_view := ChunkView.new()
+	empty_view.chunk = empty
+	root.add_child(empty_view)
+	await process_frame
+	_check("an empty chunk builds no section meshes",
+		empty_view.find_children("*", "MeshInstance3D", true, false).is_empty())
+	_check("an empty chunk has no collision shapes",
+		empty_view.find_children("*", "CollisionShape3D", true, false).is_empty())
+	empty_view.queue_free()
+	await process_frame
+
+	var chunk := Chunk.new(Vector2i(2, -3))
+	chunk.set_block(0, 64, 0, BlockTable.STONE)
+	var view := ChunkView.new()
+	view.chunk = chunk
+	root.add_child(view)
+	await process_frame
+
+	_check("the view sits at its column's world origin",
+		view.position.is_equal_approx(Vector3(32.0, 0.0, -48.0)), str(view.position))
+	var meshes := view.find_children("*", "MeshInstance3D", true, false)
+	_check("one non-empty section builds one mesh instance", meshes.size() == 1,
+		"got %d" % meshes.size())
+	if meshes.size() != 1:
+		_finish()
+		return
+	var instance := meshes[0] as MeshInstance3D
+	_check("the section mesh sits at its world height",
+		instance.position.is_equal_approx(Vector3(0.0, 64.0, 0.0)), str(instance.position))
+	var mesh := instance.mesh as ArrayMesh
+	_check("the section mesh is an ArrayMesh", mesh != null)
+	if mesh != null:
+		_check("one stone block makes one stone surface", mesh.get_surface_count() == 1,
+			"got %d" % mesh.get_surface_count())
+		var material := mesh.surface_get_material(0) as StandardMaterial3D
+		_check("the surface carries a StandardMaterial3D", material != null)
+		if material != null:
+			_check("the material uses nearest filtering",
+				material.texture_filter == BaseMaterial3D.TEXTURE_FILTER_NEAREST)
+			var texture := material.albedo_texture
+			_check("the material is bound to its tile", texture != null)
+			if texture != null:
+				_check("the tile is 16×16", texture.get_width() == 16 and texture.get_height() == 16,
+					"got %d×%d" % [texture.get_width(), texture.get_height()])
+			_check("the material is named after its tile", material.resource_name == "stone",
+				material.resource_name)
+
+	var bodies := view.find_children("*", "StaticBody3D", true, false)
+	_check("the chunk has one static body", bodies.size() == 1, "got %d" % bodies.size())
+	if bodies.size() == 1:
+		var body := bodies[0] as StaticBody3D
+		_check("the body is on the world physics layer", body.collision_layer == 1,
+			"got %d" % body.collision_layer)
+		_check("the body collides with nothing", body.collision_mask == 0)
+		var shapes := body.find_children("*", "CollisionShape3D", true, false)
+		_check("one non-empty section has one collision shape", shapes.size() == 1,
+			"got %d" % shapes.size())
+		if shapes.size() == 1:
+			var shape := shapes[0] as CollisionShape3D
+			_check("the collision shape is a trimesh",
+				shape.shape is ConcavePolygonShape3D)
+			_check("the collision shape sits at the section height",
+				shape.position.is_equal_approx(Vector3(0.0, 64.0, 0.0)), str(shape.position))
+	view.queue_free()
+	await process_frame
+
+	# Two blocks either side of the section 8/9 seam: 12 faces minus the two facing each other.
+	var seam := Chunk.new(Vector2i.ZERO)
+	seam.set_block(0, 79, 0, BlockTable.STONE)
+	seam.set_block(0, 80, 0, BlockTable.STONE)
+	var seam_view := ChunkView.new()
+	seam_view.chunk = seam
+	root.add_child(seam_view)
+	await process_frame
+	var seam_faces := _face_count(seam_view)
+	_check("faces are culled across the section seam", seam_faces == 10, "got %d" % seam_faces)
+	seam_view.queue_free()
+	await process_frame
+
+	# Rebuilding with a different chunk replaces what was there.
+	var demo := DemoChunk.build(Vector2i.ZERO)
+	var demo_view := ChunkView.new()
+	demo_view.chunk = demo
+	root.add_child(demo_view)
+	await process_frame
+	var before := demo_view.find_children("*", "MeshInstance3D", true, false).size()
+	_check("the demo chunk renders its non-empty sections", before >= 5, "got %d" % before)
+	var demo_shapes := demo_view.find_children("*", "CollisionShape3D", true, false).size()
+	_check("the demo chunk has one collision shape per rendered section", demo_shapes == before,
+		"%d shapes, %d sections" % [demo_shapes, before])
+	_check("the demo chunk casts shadows",
+		(demo_view.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).cast_shadow
+		!= GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	demo_view.show_chunk(Chunk.new(Vector2i.ZERO))
+	await process_frame
+	_check("rebuilding clears the old section meshes",
+		demo_view.find_children("*", "MeshInstance3D", true, false).is_empty())
+	demo_view.queue_free()
+	await process_frame
+
+	_finish()
+
+
+func _face_count(view: ChunkView) -> int:
+	var total := 0
+	for node in view.find_children("*", "MeshInstance3D", true, false):
+		var mesh := (node as MeshInstance3D).mesh as ArrayMesh
+		if mesh == null:
+			continue
+		for surface in mesh.get_surface_count():
+			var arrays := mesh.surface_get_arrays(surface)
+			var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			total += vertices.size() / 4
+	return total
+
+
+func _finish() -> void:
+	print("chunk_view_test: %d passed, %d failed" % [_passed, _failed])
+	quit(1 if _failed > 0 else 0)
+
+
+func _check(label: String, ok: bool, detail: String = "") -> void:
+	if ok:
+		_passed += 1
+		print("  ok   %s" % label)
+	else:
+		_failed += 1
+		print("  FAIL %s%s" % [label, (" (" + detail + ")") if detail != "" else ""])
