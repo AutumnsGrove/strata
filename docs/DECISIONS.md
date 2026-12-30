@@ -804,3 +804,12 @@ Verified by a scratch test with an undeclared identifier, which now fails `make 
 - **Fixed tick over dirty cells.** The water simulation steps at a fixed tick (5 per second) and
   only re-evaluates cells near what changed, so a big lake costs nothing at rest and a flow only
   touches what it reaches.
+
+## D98 — Water levels are block ids 8 to 15
+
+**2026-12-30.** Technical call for S6 (D57, D97). The water source keeps id 8 (`BlockTable.WATER`,
+level 0) and the seven flowing levels are ids 9–15 (`WATER_1`..`WATER_7`); falling is not an id
+but "there is water directly above". All water ids share the `water` tile, are never opaque, never
+solid and never placeable: `BlockTable.water_level`/`water_id` map between ids and levels,
+`is_water`/`is_flowing` answer the rest, and `is_placeable` keeps the flowing levels out of the
+hotbar palette. Saves accept the flowing ids because `BlockTable.has` knows them.
