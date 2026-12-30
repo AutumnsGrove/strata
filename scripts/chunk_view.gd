@@ -197,10 +197,10 @@ static func _materials() -> Dictionary:
 			material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			material.albedo_color = Color(1.0, 1.0, 1.0, 0.62)
 		if tile == "portal":
-			# S7: the portal block glows violet on its own (D107).
+			# S7: the portal block glows violet on its own (D107) without washing out its swirl.
 			material.emission_enabled = true
-			material.emission = Color(0.62, 0.32, 1.0)
-			material.emission_energy_multiplier = 1.5
+			material.emission = Color(0.3, 0.12, 0.6)
+			material.emission_energy_multiplier = 0.8
 		_shared_materials[tile] = material
 	return _shared_materials
 

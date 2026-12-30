@@ -70,7 +70,7 @@ func _run() -> void:
 	var portal_material := ChunkView._materials().get("portal") as StandardMaterial3D
 	_check("the portal tile glows (D107)", portal_material != null
 		and portal_material.emission_enabled
-		and portal_material.emission_energy_multiplier > 1.0)
+		and portal_material.emission_energy_multiplier > 0.5)
 
 	var bodies := view.find_children("*", "StaticBody3D", true, false)
 	_check("the chunk has one static body", bodies.size() == 1, "got %d" % bodies.size())
