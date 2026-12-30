@@ -618,3 +618,16 @@ drawing. The fast path now applies only when `Section.uniform_id()` is a single 
 opaque (for render) or solid (for collision), which `ChunkView` has already computed via
 `uniform_id()`. `chunk_mesher_test` builds a stone-under-water section and checks that all 256
 interior lakebed top faces appear in render and all 1,024 lakebed faces in collision.
+
+## D80 — Streaming builds a view a section at a time
+
+**2026-12-30.** Technical call for S3, after Autumn found walking around laggy (D78). Streaming
+used to build a whole chunk view in one frame (~35–50 ms with upload and physics shape creation),
+so every arriving chunk dropped a frame. Now `ChunkView.begin_build` queues the sections that show
+something and `build_step(budget)` builds them while the budget lasts; `World` keeps one view
+under construction and each frame spends up to `load_budget_ms` (6 ms) on one data chunk or a
+slice of a view build, and registers the view only when its last section is done. The view builds
+each section with `ChunkMesher.build_with_collision`, so render and collision come from one walk
+(fixing pi-review's second finding on PR #3). `rebuild()` stays synchronous for block edits,
+tests and `prime`. Measured on the M2 at 1280×720: initial warm-up 53 fps (was 19), and walking
+10 s at 5 m/s averages 56.5 fps with a worst frame of 47 ms while the full 197-view ring fills.

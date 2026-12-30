@@ -7,10 +7,10 @@ extends Node3D
 ## its four neighbours, so a view is only ever meshed with its seams already available and never
 ## needs rebuilding when a neighbour streams in.
 ##
-## Streaming is budgeted per frame: each step either generates one data chunk or builds one view,
-## and `_process` keeps taking steps while `load_budget_ms` has not run out. `prime` loads the
-## ground under the player synchronously so nothing falls through at spawn, and `flush` finishes
-## the queue for tests and captures.
+## Streaming is budgeted per frame: data generation happens one chunk per step and a view is
+## built a section at a time (`ChunkView.begin_build`/`build_step`), so no single frame ever takes
+## a whole chunk build (D79). `prime` loads the ground under the player synchronously so nothing
+## falls through at spawn, and `flush` finishes the queue for tests and captures.
 
 const NEIGHBOURS: Array[Vector2i] = [
 	Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1),
@@ -18,7 +18,7 @@ const NEIGHBOURS: Array[Vector2i] = [
 
 @export var seed: int = 0
 @export var view_distance: int = 8
-@export var load_budget_ms: float = 8.0
+@export var load_budget_ms: float = 6.0
 
 var data: WorldData
 var views: Dictionary = {}
@@ -26,6 +26,8 @@ var pending: Array[Vector2i] = []
 var center := Vector2i(999999, 999999)
 var _view_set: Dictionary = {}
 var _data_set: Dictionary = {}
+var _building_pos := Vector2i(999999, 999999)
+var _building_view: ChunkView
 
 
 func _ready() -> void:
@@ -41,6 +43,7 @@ func setup(world_seed: int, distance: int = 8) -> void:
 	for view in views.values():
 		(view as Node).queue_free()
 	views.clear()
+	_cancel_building()
 	pending.clear()
 	center = Vector2i(999999, 999999)
 	_view_set.clear()
@@ -77,27 +80,40 @@ func prime(position: Vector3, radius: int = 2) -> void:
 
 ## Finish every queued load synchronously (tests and captures; the game streams in `_process`).
 func flush() -> void:
-	while _step():
+	while _step(0):
 		pass
 
 
 func _process(_delta: float) -> void:
-	if pending.is_empty() or load_budget_ms <= 0.0:
+	if load_budget_ms <= 0.0:
 		return
-	var deadline := Time.get_ticks_usec() + int(load_budget_ms * 1000.0)
-	while Time.get_ticks_usec() < deadline:
-		if not _step():
+	if _building_view == null and pending.is_empty():
+		return
+	var started := Time.get_ticks_usec()
+	var budget := int(load_budget_ms * 1000.0)
+	while true:
+		var remaining := budget - (Time.get_ticks_usec() - started)
+		if remaining <= 0:
+			break
+		if not _step(remaining):
 			break
 
 
-## Take one streaming step: generate one missing data chunk, or build one ready view.
-func _step() -> bool:
+## Take one streaming step within `budget_usec`: finish a section of the view being built, start
+## one ready view, or generate one missing data chunk. 0 builds exactly one unit of work.
+func _step(budget_usec: int = 0) -> bool:
+	if _building_view != null:
+		if not _building_view.build_step(budget_usec):
+			views[_building_pos] = _building_view
+			_building_view = null
+			_building_pos = Vector2i(999999, 999999)
+		return true
 	if pending.is_empty():
 		return false
 	var position_chunk := pending[0]
 	if not _ensure_data(position_chunk):
 		return true
-	_build_view(position_chunk)
+	_start_view(position_chunk)
 	pending.pop_front()
 	return true
 
@@ -119,6 +135,8 @@ func _refresh() -> void:
 			remove_child(view)
 			view.queue_free()
 			views.erase(position_chunk)
+	if _building_view != null and not _view_set.has(_building_pos):
+		_cancel_building()
 	for position_chunk in data.chunks.keys():
 		if not _data_set.has(position_chunk):
 			data.unload_chunk(position_chunk)
@@ -179,7 +197,26 @@ func _build_view(position_chunk: Vector2i) -> void:
 	view.name = "Chunk_%d_%d" % [position_chunk.x, position_chunk.y]
 	view.show_chunk(data.chunk_at(position_chunk), data)
 	add_child(view)
+	view.rebuild()
 	views[position_chunk] = view
+
+
+func _start_view(position_chunk: Vector2i) -> void:
+	var view := ChunkView.new()
+	view.name = "Chunk_%d_%d" % [position_chunk.x, position_chunk.y]
+	view.show_chunk(data.chunk_at(position_chunk), data)
+	add_child(view)
+	view.begin_build()
+	_building_pos = position_chunk
+	_building_view = view
+
+
+func _cancel_building() -> void:
+	if _building_view != null:
+		remove_child(_building_view)
+		_building_view.queue_free()
+		_building_view = null
+	_building_pos = Vector2i(999999, 999999)
 
 
 func view_at(position_chunk: Vector2i) -> ChunkView:

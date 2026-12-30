@@ -115,6 +115,25 @@ func _run() -> void:
 	_check("a write below the world is refused",
 		not world.set_block(0, Chunk.MIN_Y - 1, 0, BlockTable.STONE))
 
+	# A view is built a section at a time, so no single step takes a whole chunk (D79).
+	world.update_around(Vector3(10.0 * 16.0 + 8.0, 70.0, 8.0))
+	var guard := 0
+	while world._building_view == null and guard < 128:
+		world._step(0)
+		guard += 1
+	_check("a view starts building before it is registered", world._building_view != null)
+	if world._building_view != null:
+		var target := world._building_pos
+		_check("the building view is not in the views map yet", not world.views.has(target))
+		var build_steps := 0
+		while world._building_view != null and build_steps < 64:
+			world._step(0)
+			build_steps += 1
+		_check("a view takes more than one step to build", build_steps >= 2,
+			"steps %d" % build_steps)
+		_check("the finished view is registered", world.views.has(target))
+	world.flush()
+
 	world.queue_free()
 	await process_frame
 	_finish()

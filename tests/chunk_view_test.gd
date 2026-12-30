@@ -142,6 +142,20 @@ func _run() -> void:
 	await process_frame
 	_check("rebuilding clears the old section meshes",
 		demo_view.find_children("*", "MeshInstance3D", true, false).is_empty())
+
+	# An incremental build does one section per step and ends with the same result (D79).
+	demo_view.show_chunk(DemoChunk.build(Vector2i.ZERO))
+	demo_view.begin_build()
+	_check("an incremental build reports itself building", demo_view.is_building())
+	demo_view.build_step(0)
+	var after_one := demo_view.find_children("*", "MeshInstance3D", true, false).size()
+	_check("one step builds one section", after_one == 1 and demo_view.is_building(),
+		"after one step: %d meshes, building %s" % [after_one, demo_view.is_building()])
+	while demo_view.build_step(0):
+		pass
+	_check("the incremental build ends with every section",
+		demo_view.find_children("*", "MeshInstance3D", true, false).size() == 9)
+	_check("the incremental build finishes", not demo_view.is_building())
 	demo_view.queue_free()
 	await process_frame
 

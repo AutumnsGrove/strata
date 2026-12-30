@@ -26,6 +26,10 @@ static var _shared_materials := {}
 var chunk: Chunk
 var world: WorldData
 var body: StaticBody3D
+var _queue: Array[int] = []
+var _render_hidden: Array[bool] = []
+var _collision_hidden: Array[bool] = []
+var _building := false
 
 
 func _ready() -> void:
@@ -41,41 +45,87 @@ func show_chunk(data: Chunk, world_data: WorldData = null) -> void:
 		rebuild()
 
 
+## Rebuild the whole view in one go (used for block edits, tests and `prime`).
 func rebuild() -> void:
+	begin_build()
+	while build_step(0):
+		pass
+
+
+## Prepare a rebuild and queue the sections that show something, without building any yet.
+func begin_build() -> void:
 	_clear()
+	_queue.clear()
+	_render_hidden.clear()
+	_collision_hidden.clear()
+	_building = false
 	if chunk == null:
 		return
 	position = Vector3(chunk.position.x * Section.SIZE, 0.0, chunk.position.y * Section.SIZE)
-	var materials := _materials()
 	body = StaticBody3D.new()
 	body.name = "Body"
 	body.collision_layer = WORLD_LAYER
 	body.collision_mask = 0
 	add_child(body)
 	for index in Chunk.SECTIONS:
-		var section := chunk.sections[index]
-		if section.is_empty():
+		_render_hidden.append(false)
+		_collision_hidden.append(false)
+		if chunk.sections[index].is_empty():
 			continue
 		var render_hidden := _hidden(index, false)
 		var collision_hidden := _hidden(index, true)
 		if render_hidden and collision_hidden:
 			continue
-		var offset := Vector3(0.0, float(Chunk.MIN_Y + index * Section.SIZE), 0.0)
-		var accessor := _neighbour_for(index)
-		if render_hidden:
-			_add_collision(index, offset, ChunkMesher.collision_mesh(section, accessor))
-			continue
-		var mesh := ChunkMesher.build(section, materials, accessor)
-		if mesh.get_surface_count() > 0:
-			var instance := MeshInstance3D.new()
-			instance.name = "Section_%d" % index
-			instance.mesh = mesh
-			instance.position = offset
-			add_child(instance)
-		if collision_hidden:
-			continue
-		var solid := ChunkMesher.collision_mesh(section, accessor)
-		_add_collision(index, offset, solid)
+		_render_hidden[index] = render_hidden
+		_collision_hidden[index] = collision_hidden
+		_queue.append(index)
+	_building = true
+
+
+## Build queued sections while `budget_usec` lasts (always at least one when anything is queued;
+## 0 builds exactly one). Returns true while more sections remain.
+func build_step(budget_usec: int = 0) -> bool:
+	if not _building:
+		return false
+	var started := Time.get_ticks_usec()
+	while not _queue.is_empty():
+		_build_section(_queue.pop_front())
+		if budget_usec <= 0 or Time.get_ticks_usec() - started >= budget_usec:
+			break
+	if _queue.is_empty():
+		_building = false
+		return false
+	return true
+
+
+func is_building() -> bool:
+	return _building
+
+
+func _build_section(index: int) -> void:
+	var section := chunk.sections[index]
+	var offset := Vector3(0.0, float(Chunk.MIN_Y + index * Section.SIZE), 0.0)
+	var accessor := _neighbour_for(index)
+	if _render_hidden[index]:
+		_add_collision(index, offset, ChunkMesher.collision_mesh(section, accessor))
+		return
+	if _collision_hidden[index]:
+		_add_render(index, offset, ChunkMesher.build(section, _materials(), accessor))
+		return
+	# One walk builds the render and collision meshes together (D69).
+	var built := ChunkMesher.build_with_collision(section, _materials(), accessor)
+	_add_render(index, offset, built["render"])
+	_add_collision(index, offset, built["collision"])
+
+
+func _add_render(index: int, offset: Vector3, mesh: ArrayMesh) -> void:
+	if mesh.get_surface_count() == 0:
+		return
+	var instance := MeshInstance3D.new()
+	instance.name = "Section_%d" % index
+	instance.mesh = mesh
+	instance.position = offset
+	add_child(instance)
 
 
 func _add_collision(index: int, offset: Vector3, solid: ArrayMesh) -> void:
