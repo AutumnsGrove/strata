@@ -699,3 +699,11 @@ right faces clearly as a 3D block.
   changed; loading regenerates the terrain and replays the edits (D6: terrain stays regenerable).
 - **Autosave runs on quit and every 30 seconds** while playing, and only writes when something
   changed.
+
+## D88 — Edits live in the world data, not the chunk cache
+
+**2026-12-30.** Technical call for S4 (D6, D87), superseding the "lost on unload" half of D68.
+`WorldData` keeps an edit list: chunk column → {section × 4096 + local index: block id}. Every
+`set_block` compares against what the seed generates — an edit that puts the original block back
+forgets the entry instead of growing the list. Chunks regenerate with their edits replayed, so an
+edit survives an unload, and `load_edits` swaps the list and drops cached chunks.
