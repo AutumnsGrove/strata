@@ -566,3 +566,13 @@ hotbar's selected block into the empty cell in front of the hit face. It refuses
 the player's own box (0.6 wide, 1.8 tall at the feet), refuses when aiming from inside a block
 (no face), and the empty hotbar slot (air) places nothing. Clicks only act while the mouse is
 captured, so the click that recaptures the mouse after Escape does not break a block.
+
+## D75 — The HUD is a text hotbar and a searchable palette
+
+**2026-12-30.** Technical call for S3 (D29, D66). `Hud` is a `CanvasLayer` built in code: a bottom
+bar of nine slot labels with the current slot marked ("▸ 3 stone"), keys 1–9 selecting and the
+mouse wheel cycling with wrap. `E` (the `open_palette` InputMap action, added to `project.godot`)
+opens a centred panel with a search field and one button per matching block; choosing a block
+assigns it to the current slot and closes the panel, Escape closes it, and number keys are ignored
+while it is open. Opening the palette releases the mouse and closing captures it again. Text
+labels on purpose — the D37 pixel-art HUD waits for survival.
