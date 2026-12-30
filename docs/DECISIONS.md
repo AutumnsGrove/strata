@@ -368,3 +368,11 @@ handoff for next session. we are done coding for today." S1 ships exactly as cap
 The section is the data and mesh unit: 4096 block ids, meshed only when it holds something, with
 faces culled against its neighbours through a block accessor so S3 can hand it adjacent sections
 across the seam. World y maps to section `floor((y + 64) / 16)` and local y `(y + 64) % 16`.
+
+## D56 — The rest of the classic earth tiles, drafted in the S1 palette
+
+**2026-12-29.** For S2, Autumn asked for all six remaining D14 tiles drafted as 16×16 text grids
+and baked for review rather than settled hex-by-hex up front. Stone, cobble, sand, wood (bark side
+and ring top), leaves and water join grass, dirt and the player tiles in `textures/palette.txt`,
+picked to sit beside the S1 greens and browns. Water and leaves are recorded as non-opaque in the
+block table so their faces draw; water flow itself is S6.
