@@ -813,3 +813,16 @@ but "there is water directly above". All water ids share the `water` tile, are n
 solid and never placeable: `BlockTable.water_level`/`water_id` map between ids and levels,
 `is_water`/`is_flowing` answer the rest, and `is_placeable` keeps the flowing levels out of the
 hotbar palette. Saves accept the flowing ids because `BlockTable.has` knows them.
+
+## D99 — The water simulation: sources, levels, falling, recede and infinite sources
+
+**2026-12-30.** Technical call for S6 (D21, D97, D98). `WaterSim` is pure rules over `WorldData`
+with no timer of its own: `mark_dirty` queues a cell and its six neighbours, `step` visits only
+what is queued (sorted y, z, x so a tick is deterministic) and returns the cells whose block
+changed. A source spreads level 1 to horizontal air neighbours and falls into air below; a
+flowing level L spreads L + 1 up to 7; water prefers falling, and a cell with air or water below
+does not spread sideways (a falling column stays a column and spreads at level 1 where it lands on
+solid ground). A cell fed from above is level 1; a flowing cell takes the strength of its
+strongest horizontal feeder or dries to air when it has none, so removing a source recedes the
+flow one cell per tick. Two horizontal source neighbours with solid ground below turn flowing
+water into a source (classic infinite source); a lone flowing cell dries up.
