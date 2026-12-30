@@ -385,3 +385,12 @@ and `solid` (collides). `Section` holds one `PackedByteArray` of 4096 ids with o
 as air and refused writes; `Chunk` holds 24 sections and maps world y (-64..319) to a section and
 local y. All three are pure data with no node or tree dependency, tested headless over known
 blocks.
+
+## D58 — The section mesher culls faces through a neighbour accessor
+
+**2026-12-29.** Technical call for S2 (D55). `ChunkMesher.collect` walks the 4096 blocks of a
+section and emits a face only when the block in front of it is not opaque. The neighbour comes from
+the section when it is inside it and from a callable when it is outside, so the same code culls
+across section seams now and chunk seams in S3. Faces keep the winding and UVs of `BlockMesh` (its
+six faces are now shared in 0..1 block space), and `build` makes one ArrayMesh surface per tile
+that has faces, carrying that tile's material.

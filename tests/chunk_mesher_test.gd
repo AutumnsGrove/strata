@@ -1,0 +1,173 @@
+extends SceneTree
+
+## S2: the section mesher emits a face only where the block in front of it is not opaque (D55).
+## Known data: one block has six faces, two touching blocks ten, a filled section 1536, and a
+## section walled in by opaque neighbours none. The neighbour callable is asked only outside the
+## section, so a chunk can pass faces across its seams.
+##
+## Run: godot --headless --path . --script res://tests/chunk_mesher_test.gd
+
+var _passed := 0
+var _failed := 0
+
+
+func _init() -> void:
+	call_deferred("_run")
+
+
+func _run() -> void:
+	var empty := Section.new()
+	_check("an empty section emits no faces", ChunkMesher.face_count(empty) == 0)
+	var empty_mesh := ChunkMesher.build(empty, _materials())
+	_check("an empty section builds a mesh with no surfaces", empty_mesh.get_surface_count() == 0,
+		"got %d" % empty_mesh.get_surface_count())
+
+	var single := Section.new()
+	single.set_block(0, 0, 0, BlockTable.STONE)
+	_check("one block emits six faces", ChunkMesher.face_count(single) == 6,
+		"got %d" % ChunkMesher.face_count(single))
+	var single_faces := ChunkMesher.collect(single)
+	_check("one stone block has only the stone tile", single_faces.keys() == ["stone"],
+		str(single_faces.keys()))
+
+	var pair := Section.new()
+	pair.set_block(4, 4, 4, BlockTable.STONE)
+	pair.set_block(5, 4, 4, BlockTable.STONE)
+	_check("two touching blocks emit ten faces", ChunkMesher.face_count(pair) == 10,
+		"got %d" % ChunkMesher.face_count(pair))
+
+	var cube := Section.new()
+	for y in 2:
+		for z in 2:
+			for x in 2:
+				cube.set_block(x, y, z, BlockTable.STONE)
+	_check("a 2×2×2 cube emits 24 faces", ChunkMesher.face_count(cube) == 24,
+		"got %d" % ChunkMesher.face_count(cube))
+
+	var full := Section.new()
+	full.fill(BlockTable.STONE)
+	_check("a filled section emits 1536 faces", ChunkMesher.face_count(full) == 1536,
+		"got %d" % ChunkMesher.face_count(full))
+
+	var walled := Section.new()
+	walled.fill(BlockTable.STONE)
+	var all_stone := func(_x: int, _y: int, _z: int) -> int: return BlockTable.STONE
+	_check("a section walled in by opaque neighbours emits no faces",
+		ChunkMesher.face_count(walled, all_stone) == 0,
+		"got %d" % ChunkMesher.face_count(walled, all_stone))
+
+	var grass := Section.new()
+	grass.set_block(2, 3, 4, BlockTable.GRASS)
+	var grass_faces := ChunkMesher.collect(grass)
+	_check("a grass block uses three tiles",
+		grass_faces.has("grass_top") and grass_faces.has("grass_side") and grass_faces.has("dirt"),
+		str(grass_faces.keys()))
+	_check("a grass block has one top face", grass_faces.get("grass_top", []).size() == 1)
+	_check("a grass block has four side faces", grass_faces.get("grass_side", []).size() == 4)
+	_check("a grass block has one bottom face", grass_faces.get("dirt", []).size() == 1)
+
+	# A neighbour outside the section is asked for, and only outside it.
+	var asked: Array[Vector3i] = []
+	var edge := Section.new()
+	edge.set_block(0, 0, 0, BlockTable.STONE)
+	var stone_on_west := func(x: int, y: int, z: int) -> int:
+		asked.append(Vector3i(x, y, z))
+		return BlockTable.STONE if x == -1 and y == 0 and z == 0 else BlockTable.AIR
+	_check("an opaque neighbour outside the section culls the face",
+		ChunkMesher.face_count(edge, stone_on_west) == 5,
+		"got %d" % ChunkMesher.face_count(edge, stone_on_west))
+	var only_outside := true
+	for point in asked:
+		if point.x >= 0 and point.x < Section.SIZE and point.y >= 0 and point.y < Section.SIZE \
+				and point.z >= 0 and point.z < Section.SIZE:
+			only_outside = false
+	_check("the neighbour callable is asked only outside the section", only_outside and asked.size() > 0,
+		"asked %s" % str(asked))
+
+	var wet := Section.new()
+	wet.set_block(0, 0, 0, BlockTable.STONE)
+	var water_east := func(x: int, y: int, z: int) -> int:
+		return BlockTable.WATER if x == 1 and y == 0 and z == 0 else BlockTable.AIR
+	_check("a non-opaque neighbour does not cull the face",
+		ChunkMesher.face_count(wet, water_east) == 6,
+		"got %d" % ChunkMesher.face_count(wet, water_east))
+
+	# Geometry: faces sit on the block, point outward and wind clockwise from outside.
+	var block := Section.new()
+	block.set_block(3, 4, 5, BlockTable.STONE)
+	var block_faces := ChunkMesher.collect(block)["stone"] as Array
+	var on_block := true
+	var outward := true
+	for face in block_faces:
+		var normal: Vector3 = face["normal"]
+		var corners: Array = face["corners"]
+		var centre := Vector3.ZERO
+		for corner: Vector3 in corners:
+			centre += corner
+			if corner.x < 3.0 or corner.x > 4.0 or corner.y < 4.0 or corner.y > 5.0 \
+					or corner.z < 5.0 or corner.z > 6.0:
+				on_block = false
+		centre /= 4.0
+		if normal.dot(centre - Vector3(3.5, 4.5, 5.5)) <= 0.0:
+			outward = false
+	_check("every face corner sits on the block", on_block)
+	_check("every face points outward from the block", outward)
+
+	var mesh := ChunkMesher.build(grass, _materials())
+	_check("the grass block builds three surfaces", mesh.get_surface_count() == 3,
+		"got %d" % mesh.get_surface_count())
+	var tile_ok := true
+	var uv_ok := true
+	var clockwise := true
+	for surface in mesh.get_surface_count():
+		var material := mesh.surface_get_material(surface) as StandardMaterial3D
+		if material == null or not material.resource_name in ["grass_top", "grass_side", "dirt"]:
+			tile_ok = false
+			continue
+		var arrays := mesh.surface_get_arrays(surface)
+		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		for uv in uvs:
+			if uv.x < 0.0 or uv.x > 1.0 or uv.y < 0.0 or uv.y > 1.0:
+				uv_ok = false
+		for triangle in range(0, indices.size(), 3):
+			var a := vertices[indices[triangle]]
+			var b := vertices[indices[triangle + 1]]
+			var c := vertices[indices[triangle + 2]]
+			if (b - a).cross(c - a).dot(normals[indices[triangle]]) >= 0.0:
+				clockwise = false
+	_check("each surface carries its tile's material", tile_ok)
+	_check("every chunk UV stays inside the tile", uv_ok)
+	_check("every chunk triangle is clockwise from outside", clockwise)
+
+	var bare := ChunkMesher.build(grass, {})
+	_check("a mesh with no materials still has its surfaces", bare.get_surface_count() == 3,
+		"got %d" % bare.get_surface_count())
+
+	_finish()
+
+
+func _materials() -> Dictionary:
+	var materials := {}
+	for tile in BlockTable.tiles():
+		var material := StandardMaterial3D.new()
+		material.resource_name = tile
+		material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		materials[tile] = material
+	return materials
+
+
+func _finish() -> void:
+	print("chunk_mesher_test: %d passed, %d failed" % [_passed, _failed])
+	quit(1 if _failed > 0 else 0)
+
+
+func _check(label: String, ok: bool, detail: String = "") -> void:
+	if ok:
+		_passed += 1
+		print("  ok   %s" % label)
+	else:
+		_failed += 1
+		print("  FAIL %s%s" % [label, (" (" + detail + ")") if detail != "" else ""])
