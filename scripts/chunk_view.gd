@@ -23,6 +23,10 @@ const _SURROUNDING := [
 
 static var _shared_materials := {}
 
+## When true, `_ready` rebuilds a chunk that was attached via `show_chunk` (tests and one-shot
+## views). Streaming sets this false and calls `begin_build` itself (D83).
+var build_on_ready := true
+
 var chunk: Chunk
 var world: WorldData
 var body: StaticBody3D
@@ -33,7 +37,7 @@ var _building := false
 
 
 func _ready() -> void:
-	if chunk != null:
+	if build_on_ready and chunk != null:
 		rebuild()
 
 

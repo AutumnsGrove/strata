@@ -134,9 +134,70 @@ func _run() -> void:
 		_check("the finished view is registered", world.views.has(target))
 	world.flush()
 
+	# pi-review on PR #3: streaming must not build a view synchronously on add_child, must not
+	# re-queue the view being built after a recentre, and must not miss edits to it (D83).
+	var base := Vector2i(12, 0)
+	world.update_around(Vector3(base.x * 16.0 + 8.0, 70.0, base.y * 16.0 + 8.0))
+	guard = 0
+	while world._building_view == null and guard < 128:
+		world._step(0)
+		guard += 1
+	_check("a streamed view starts with no sections built",
+		world._building_view != null
+		and world._building_view.find_children("*", "MeshInstance3D", true, false).is_empty())
+	if world._building_view != null:
+		var in_flight := world._building_pos
+		var recentre := in_flight - Vector2i(1, 0)
+		world.update_around(Vector3(recentre.x * 16.0 + 8.0, 70.0, recentre.y * 16.0 + 8.0))
+		_check("the view being built survives a nearby recentre",
+			world._building_view != null and world._building_pos == in_flight)
+		_check("the view being built is not re-queued", not world.pending.has(in_flight))
+		world.flush()
+		_check("no duplicate view is left behind after the build",
+			_count_views(world) == world.views.size() and world.views.size() == 13,
+			"%d children, %d views" % [_count_views(world), world.views.size()])
+
+	# An edit to a chunk whose view is still building reaches the finished view.
+	var next_centre := world.center + Vector2i(3, 0)
+	world.update_around(Vector3(next_centre.x * 16.0 + 8.0, 70.0, next_centre.y * 16.0 + 8.0))
+	guard = 0
+	while world._building_view == null and guard < 128:
+		world._step(0)
+		guard += 1
+	if world._building_view != null:
+		var building := world._building_pos
+		var edit_x := building.x * 16 + 8
+		var edit_z := building.y * 16 + 8
+		_check("placing a block into the building chunk succeeds",
+			world.set_block(edit_x, 200, edit_z, BlockTable.STONE))
+		world.flush()
+		var built := world.view_at(building)
+		_check("the edited chunk finished its view", built != null)
+		if built != null:
+			var reference := ChunkView.new()
+			reference.show_chunk(world.data.chunk_at(building), world.data)
+			root.add_child(reference)
+			await process_frame
+			_check("the finished view includes the edit made while it built",
+				_face_count(built) == _face_count(reference),
+				"built %d, reference %d" % [_face_count(built), _face_count(reference)])
+			reference.queue_free()
+			await process_frame
+	else:
+		_check("a view was building for the edit test", false)
+		world.flush()
+
 	world.queue_free()
 	await process_frame
 	_finish()
+
+
+func _count_views(world: World) -> int:
+	var count := 0
+	for child in world.get_children():
+		if child is ChunkView:
+			count += 1
+	return count
 
 
 func _face_count(view: ChunkView) -> int:

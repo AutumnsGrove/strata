@@ -143,7 +143,7 @@ func _refresh() -> void:
 	pending.clear()
 	for key in _view_set:
 		var position_chunk: Vector2i = key
-		if not views.has(position_chunk):
+		if not views.has(position_chunk) and position_chunk != _building_pos:
 			pending.append(position_chunk)
 	pending.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
 		var da := _distance(a)
@@ -197,13 +197,13 @@ func _build_view(position_chunk: Vector2i) -> void:
 	view.name = "Chunk_%d_%d" % [position_chunk.x, position_chunk.y]
 	view.show_chunk(data.chunk_at(position_chunk), data)
 	add_child(view)
-	view.rebuild()
 	views[position_chunk] = view
 
 
 func _start_view(position_chunk: Vector2i) -> void:
 	var view := ChunkView.new()
 	view.name = "Chunk_%d_%d" % [position_chunk.x, position_chunk.y]
+	view.build_on_ready = false
 	view.show_chunk(data.chunk_at(position_chunk), data)
 	add_child(view)
 	view.begin_build()
@@ -247,6 +247,9 @@ func set_block(x: int, y: int, z: int, id: int) -> bool:
 
 
 func _rebuild_at(position_chunk: Vector2i) -> void:
+	if position_chunk == _building_pos and _building_view != null:
+		_building_view.rebuild()
+		return
 	var view := view_at(position_chunk)
 	if view != null:
 		view.rebuild()

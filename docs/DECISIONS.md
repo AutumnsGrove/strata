@@ -647,3 +647,26 @@ by Autumn's read, so it moved further into the corner and shrank.
 the size ~15% and another ~20%. The miniature block now sits at camera-local (0.94, −0.55, −0.9)
 with scale 0.207, so it reads as a hand at the bottom-right edge, partly off-screen, just above
 the hotbar.
+
+## D83 — Streaming fixes from pi-review on PR #3
+
+**2026-12-30.** Fixes three findings on the section-at-a-time streaming (D80):
+
+- **No synchronous build on add.** `ChunkView.build_on_ready` is false for streamed views, so
+  `add_child` does not run `rebuild()` before `begin_build()`; `_build_view` relies on `_ready`
+  and no longer calls `rebuild()` a second time. Streaming is actually incremental now.
+- **No duplicate view on recentre.** `_refresh` leaves `_building_pos` out of the rebuilt pending
+  list, so a recentre while a view is mid-build cannot queue it again and leak the first view.
+- **Edits reach a building view.** `_rebuild_at` rebuilds `_building_view` when the edited chunk
+  is the one under construction, so a block placed mid-build shows up in the finished mesh.
+
+`world_test` covers all three: a streamed view starts with no mesh sections, a nearby recentre
+keeps the build in flight without re-queuing it or leaving duplicate children, and an edit made
+while a chunk builds matches a synchronous reference build.
+
+## D84 — The held block ends up at 0.31 scale, turned toward the viewer
+
+**2026-12-30.** Autumn's tuning pass on the held-item preview (D81, D82): 50% bigger again, angled
+"more towards me" (the yaw sign flipped from +0.78 to −0.6 so the front face turns toward the
+centre of the view), then "a little more down and to the left". Final: scale 0.31 at camera-local
+(0.84, −0.56, −0.9), rotation (−0.35, −0.6, 0).
