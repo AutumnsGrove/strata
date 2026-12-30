@@ -910,3 +910,20 @@ ships as captured in `docs/CAPTURES.md`; the ladder moves to S7.
 `water_sim_test` and `world_test` cover the undercut source, the wider wake footprint, the
 diagonal rebuild (through a `ChunkView.rebuilds` counter) and the resumed flow after loading and
 after a chunk regenerates.
+
+## D106 — Two more water fixes from pi-review on PR #5
+
+**2026-12-30.** Fixes the follow-up findings on S6:
+
+- **The wake footprint matches what the rules read.** A cell reads its own block and the blocks
+  above and below it, plus each horizontal neighbour's block and the blocks above and below that
+  neighbour — so the footprint is the cell, its six face neighbours, `(±1, ±1, 0)` and
+  `(0, ±1, ±1)`, not the horizontal diagonals `(±1, 0, ±1)` that no rule reads. A source feeding
+  a z-aligned channel now recedes when dug out from under, and `water_sim_test` covers that case
+  alongside the x-aligned one.
+- **Resuming never generates the save.** `resume_water()` wakes edits only in chunks that are
+  already loaded; unloaded edits wait for `chunk_generated` as their chunk streams in, so the
+  first water tick cannot pull every saved chunk in synchronously past the streaming budget.
+  `world_test` checks that resuming with no chunks loaded generates nothing, that streaming a
+  chunk with edits wakes the sim, that resuming wakes loaded chunks, and that regenerating a
+  chunk wakes it again.

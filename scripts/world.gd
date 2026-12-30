@@ -65,12 +65,12 @@ func _attach_data(world_data: WorldData) -> void:
 	data.chunk_generated.connect(_on_chunk_generated)
 
 
-## Wake the water sim around every restored edit after a load or when a chunk with edits is
-## generated again (D105) — otherwise a flow saved mid-tick would stay frozen forever.
+## Wake the water sim around the edits of already-loaded chunks (D105, D106). Unloaded chunks wait
+## until `chunk_generated` fires as they stream in, so resuming never generates the whole save.
 func resume_water() -> void:
 	if water == null or data == null:
 		return
-	for position: Vector2i in data.edits:
+	for position: Vector2i in data.chunks:
 		_wake_edits(position)
 
 

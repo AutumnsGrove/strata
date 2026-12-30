@@ -288,9 +288,12 @@ func _run() -> void:
 	edited.set_block(shelf_x, 201, shelf_z, BlockTable.WATER)
 	source_world.data.load_edits(edited.edits)
 	source_world.resume_water()
-	_check("restoring edits wakes the water sim", source_world.water.pending_count() > 0)
+	_check("resuming edits with no chunks loaded generates nothing",
+		source_world.water.pending_count() == 0 and source_world.data.chunks.is_empty())
 	source_world.update_around(Vector3(shelf_x + 0.5, 70.0, shelf_z + 0.5))
 	source_world.flush()
+	_check("streaming in a chunk with edits wakes the water sim",
+		source_world.water.pending_count() > 0)
 	var resume_guard := 0
 	while source_world.water.pending_count() > 0 and resume_guard < 120:
 		source_world.tick_water()
@@ -298,6 +301,9 @@ func _run() -> void:
 	_check("a restored source flows after loading",
 		source_world.get_block(shelf_x + 1, 201, shelf_z) == BlockTable.water_id(1),
 		"got %d" % source_world.get_block(shelf_x + 1, 201, shelf_z))
+	source_world.water.active.clear()
+	source_world.resume_water()
+	_check("resuming wakes edits in already-loaded chunks", source_world.water.pending_count() > 0)
 	source_world.water.active.clear()
 	source_world.data.unload_chunk(source_world.center)
 	source_world.data.chunk_at(source_world.center)

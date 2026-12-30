@@ -25,6 +25,7 @@ func _run() -> void:
 	_test_wall_and_displace()
 	_test_dirty_cells()
 	_test_source_undercut()
+	_test_source_undercut_along_z()
 	_finish()
 
 
@@ -213,6 +214,37 @@ func _test_source_undercut() -> void:
 		and data.get_block(3, PLATFORM_Y + 1, 0) == BlockTable.AIR,
 		"near %d far %d" % [data.get_block(1, PLATFORM_Y + 1, 0),
 			data.get_block(3, PLATFORM_Y + 1, 0)])
+
+
+func _test_source_undercut_along_z() -> void:
+	# D106 (pi-review): the same undercut down a z-aligned channel with walls on x — the z
+	# neighbours of the source must be woken by the change beneath it.
+	var data := WorldData.new(1)
+	for z in range(-14, 15):
+		for x in range(-14, 15):
+			data.set_block(x, PLATFORM_Y, z, BlockTable.STONE)
+	for z in range(-8, 3):
+		data.set_block(-1, PLATFORM_Y + 1, z, BlockTable.STONE)
+		data.set_block(1, PLATFORM_Y + 1, z, BlockTable.STONE)
+	data.set_block(0, PLATFORM_Y + 1, -6, BlockTable.WATER)
+	var sim := WaterSim.new(data)
+	sim.mark_dirty(0, PLATFORM_Y + 1, -6)
+	_run_until_quiet(sim)
+	_check("flow exists along z before the ground is removed",
+		data.get_block(0, PLATFORM_Y + 1, -3) == BlockTable.water_id(3),
+		"got %d" % data.get_block(0, PLATFORM_Y + 1, -3))
+	data.set_block(0, PLATFORM_Y, -6, BlockTable.AIR)
+	sim.mark_dirty(0, PLATFORM_Y, -6)
+	for tick in 16:
+		sim.step()
+	_check("an undercut source along z falls instead of feeding the channel",
+		data.get_block(0, PLATFORM_Y, -6) == BlockTable.water_id(1),
+		"got %d" % data.get_block(0, PLATFORM_Y, -6))
+	_check("the old z flow recedes",
+		data.get_block(0, PLATFORM_Y + 1, -5) == BlockTable.AIR
+		and data.get_block(0, PLATFORM_Y + 1, -3) == BlockTable.AIR,
+		"near %d far %d" % [data.get_block(0, PLATFORM_Y + 1, -5),
+			data.get_block(0, PLATFORM_Y + 1, -3)])
 
 
 func _flat_world() -> WorldData:

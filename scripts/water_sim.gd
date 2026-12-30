@@ -23,16 +23,18 @@ const MAX_LEVEL := 7
 const HORIZONTAL: Array[Vector2i] = [
 	Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1),
 ]
-## Every cell whose rules can read the changed block: itself, its six face neighbours, and the
-## horizontal/diagonal cells at its level and one above/below that look at a neighbour's block
-## beneath it (D105).
+## Every cell whose rules can read the changed block (D105, D106): a cell reads its own block and
+## the blocks directly above and below it, plus — for each horizontal neighbour — that neighbour's
+## block and the blocks above and below *it*. So the footprint is the cell itself, its six face
+## neighbours, the horizontal/diagonal cells at its level that read a neighbour's block beneath,
+## and the cells directly above and below the horizontal diagonals.
 const _NEIGHBOURS: Array[Vector3i] = [
 	Vector3i(0, 0, 0),
 	Vector3i(1, 0, 0), Vector3i(-1, 0, 0),
 	Vector3i(0, 1, 0), Vector3i(0, -1, 0),
 	Vector3i(0, 0, 1), Vector3i(0, 0, -1),
 	Vector3i(1, 1, 0), Vector3i(-1, 1, 0), Vector3i(1, -1, 0), Vector3i(-1, -1, 0),
-	Vector3i(1, 0, 1), Vector3i(-1, 0, 1), Vector3i(1, 0, -1), Vector3i(-1, 0, -1),
+	Vector3i(0, 1, 1), Vector3i(0, 1, -1), Vector3i(0, -1, 1), Vector3i(0, -1, -1),
 ]
 
 var data: WorldData
