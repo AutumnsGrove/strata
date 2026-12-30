@@ -670,3 +670,11 @@ while a chunk builds matches a synchronous reference build.
 "more towards me" (the yaw sign flipped from +0.78 to −0.6 so the front face turns toward the
 centre of the view), then "a little more down and to the left". Final: scale 0.31 at camera-local
 (0.84, −0.56, −0.9), rotation (−0.35, −0.6, 0).
+
+## D85 — The held block shows a real corner: positive tilt, pulled back from the camera
+
+**2026-12-30.** Autumn's read on D84: "it doesn't even look 3d". Two causes: the negative x tilt
+turned the top face away from the viewer (so only the front read), and at z −0.9 the near corner
+was clipped by the right screen edge by perspective. Final: scale 0.31 at camera-local
+(0.78, −0.58, −1.1), rotation (0.28, −0.6, 0) — top, front and right faces all visible, fully in
+frame just above the hotbar.
