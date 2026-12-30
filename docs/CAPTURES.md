@@ -39,3 +39,25 @@ built by the capture script; it is not in the scene.
 | `s2-night.png` | The same hill at midnight: dark blue sky, readable greens and browns under moon and night ambient light. |
 
 **Verdict (2026-12-29, D63):** accepted as-is — "it all looks good!! unique artstyle. i like it".
+
+## S3 — A world that connects
+
+**2026-12-30, 1280×720, Godot 4.7.2 Metal Forward+ on Apple M2.**
+
+Command: `godot --path . --script res://tools/capture.gd` (windowed, bounded — quits after the last
+shot). Also checked: `make check` green, `make validate` valid and clean. Seed 2, view distance 8
+(D40): 197 views and 245 data chunks once streamed in. Warm-up was 60 frames in 3.13 s (19 fps)
+while the ring filled; the steady state after it is 60 fps. The cobble/wood/sand stack in
+`s3-edit.png` is placed by the capture script through `World.set_block`.
+
+| Shot | What it shows |
+|---|---|
+| `s3-spawn.png` | First person at spawn facing the lake: grass underfoot, a tree-shaded hillside on the left, sand shore and blue lake ahead, small sandy islands with trees, terraced green hills on the far shore, the hotbar along the bottom with slot 1 marked. |
+| `s3-vista.png` | Flying above the hills looking out over rolling green terraces, scattered oak-style trees, a lake with a sand rim on the right and blue sky to the horizon — the seeded world reads as connected terrain with no chunk seams. |
+| `s3-lake.png` | Standing on the sand shore looking across the lake: flat blue water surface, pale sand beach and terraced grass hills behind. |
+| `s3-tree.png` | The hillside above the lake: scattered trees with brown trunks and dark green canopies, stepped grass and dirt terraces, sand shore and water with small islands on the right. |
+| `s3-edit.png` | Edits in the world: a hole broken into the hillside and a cobble-and-wood stack with a sand block placed beside spawn; the hotbar shows slot 4 (cobble) selected. |
+| `s3-palette.png` | The palette open over the same view: "Block palette — Esc to close", the search field with "sto", a single "stone" button, and the hotbar behind it. |
+| `s3-night.png` | The same hills at midnight: dark blue sky, greens and browns still readable under moon and night ambient light, the placed stack visible. |
+
+**Verdict:** awaiting Autumn.
