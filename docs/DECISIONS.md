@@ -394,3 +394,11 @@ the section when it is inside it and from a callable when it is outside, so the 
 across section seams now and chunk seams in S3. Faces keep the winding and UVs of `BlockMesh` (its
 six faces are now shared in 0..1 block space), and `build` makes one ArrayMesh surface per tile
 that has faces, carrying that tile's material.
+
+## D59 — The S2 chunk is a fixed demo hill around sea level
+
+**2026-12-29.** Technical call for S2 (D6, D11). Until S3 brings seeded generation, the one chunk
+the player stands on is `DemoChunk`: a fixed 16×16 column, no seed and no noise, whose surface is
+`64 + round(2 * (sin(πx/8) + cos(πz/8)))` — a gentle hill from y 60 to 68. Each column is grass on
+top, three dirt under it and stone down to the world floor at -64. The height function and the
+layer rule are public so a headless test can check every column against known values.
