@@ -437,3 +437,9 @@ M2 laptop (Godot 4.7.2 stable):
   handful of draw calls.
 - **Headless test timeout:** 60 s per test, enforced by `timeout 60` in `make test`
   (`TEST_TIMEOUT`), so a script error that never reaches `quit()` fails instead of hanging.
+
+## D63 — S2 was accepted as-is
+
+**2026-12-29.** Autumn's verdict on the S2 look: "it all looks good!! unique artstyle. i like it".
+The demo chunk and the six drafted earth tiles (stone, cobble, sand, wood, leaves, water) ship
+exactly as captured in `docs/CAPTURES.md`; the ladder moves to S3.

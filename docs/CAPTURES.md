@@ -38,4 +38,4 @@ built by the capture script; it is not in the scene.
 | `s2-tiles.png` | The six new tiles on a floating board over the hill: blue water with light ripples, speckled green leaves, brown bark streaks on wood, pale sand, grey cobble with dark mortar lines, speckled stone. |
 | `s2-night.png` | The same hill at midnight: dark blue sky, readable greens and browns under moon and night ambient light. |
 
-**Verdict:** awaiting Autumn.
+**Verdict (2026-12-29, D63):** accepted as-is — "it all looks good!! unique artstyle. i like it".
