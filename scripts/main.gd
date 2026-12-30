@@ -65,7 +65,8 @@ func start_world(chosen: Dictionary) -> void:
 	add_child(world)
 	var loaded := store.load_edits(str(meta.get("id", "")))
 	if bool(loaded.get("ok", false)):
-		world.data.load_edits(loaded.get("edits", {}))
+		var saved_dims: Dictionary = loaded.get("dimensions", {})
+		world.data.load_edits(saved_dims.get(DimensionTable.OVERWORLD, {}))
 		world.resume_water()
 	else:
 		push_warning("strata: %s" % str(loaded.get("error", "saved edits could not be loaded")))
@@ -116,7 +117,7 @@ func save_world() -> bool:
 	var id := str(meta.get("id", ""))
 	if id == "":
 		return false
-	if not store.save_edits(id, world.data.edits):
+	if not store.save_edits(id, {DimensionTable.OVERWORLD: world.data.edits}):
 		return false
 	dirty = false
 	autosave_elapsed = 0.0

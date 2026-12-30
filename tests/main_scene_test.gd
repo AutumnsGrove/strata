@@ -181,7 +181,7 @@ func _run() -> void:
 	_check("the autosave clears the dirty flag", not main.dirty)
 	var saved: Dictionary = main.store.load_edits("test-world")
 	_check("the autosave wrote the edits", bool(saved.get("ok", false))
-		and not (saved.get("edits", {}) as Dictionary).is_empty(), str(saved))
+		and not (saved.get("dimensions", {}) as Dictionary).is_empty(), str(saved))
 	_check("the world's metadata is on disk", not main.store.load_meta("test-world").is_empty())
 
 	# Reloading the world from its folder brings the edits back.
@@ -206,7 +206,8 @@ func _run() -> void:
 		_check("returning to the list saves the edits", not main.dirty)
 		var after_return: Dictionary = main.store.load_edits("test-world")
 		var restored := WorldData.new(2)
-		restored.load_edits(after_return.get("edits", {}))
+		restored.load_edits((after_return.get("dimensions", {}) as Dictionary)
+			.get(DimensionTable.OVERWORLD, {}))
 		_check("the edit made before returning is on disk",
 			restored.get_block(6, edit_y, 6) == BlockTable.AIR)
 	else:
