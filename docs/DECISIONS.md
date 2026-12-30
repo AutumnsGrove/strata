@@ -530,3 +530,13 @@ and data beyond the neighbour ring is dropped. Streaming is budgeted per frame
 `prime` loads the chunks under the player synchronously at spawn so nothing falls through, and
 `flush` finishes the queue for tests and captures. `World.set_block` changes the data and
 rebuilds the chunk's view plus any neighbour whose seam the block touches.
+
+## D71 — The main scene streams seed 2 and spawns on its surface
+
+**2026-12-30.** Technical call for S3 (D47, D70). `main.gd` exports `world_seed`, default 2: its
+spawn column is dry grass at height 68, with hills from 52 to 82 and lakes in view. It builds a
+`World` node named `World`, spawns the player at (0.5, height + 1, 0.5) — the surface at the
+origin, D47 — and primes a 2-chunk radius around them before the first physics frame; `_process`
+recentres streaming on the player. The scene's `WorldEnvironment` is renamed `Environment` so
+`World` is the streaming node. `DemoChunk` and `grass_block.tscn` stay as the S2/S1 contained
+proofs.
