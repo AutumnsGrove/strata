@@ -640,3 +640,10 @@ materials: scale 0.15 at camera-local (0.62, −0.46, −0.9), tilted to show to
 shadow. It follows `hotbar.changed` (so palette assignment swaps it too), hides for the empty slot
 and in third person. The first version (0.2 at 0.34, −0.28, −0.62) was "a bit too much in the UI"
 by Autumn's read, so it moved further into the corner and shrank.
+
+## D82 — The held block is tucked into the corner at 0.207 scale
+
+**2026-12-30.** Autumn's tuning on D81: first "move it even further into the corner", then bump
+the size ~15% and another ~20%. The miniature block now sits at camera-local (0.94, −0.55, −0.9)
+with scale 0.207, so it reads as a hand at the bottom-right edge, partly off-screen, just above
+the hotbar.

@@ -6,9 +6,9 @@ extends Node3D
 ## materials as the world (ChunkView shares them). It follows selection and palette changes through
 ## the hotbar's `changed` signal, hides for the empty slot, and hides in third person.
 
-const POSITION := Vector3(0.62, -0.46, -0.9)
+const POSITION := Vector3(0.94, -0.55, -0.9)
 const ROTATION := Vector3(-0.16, 0.68, 0.0)
-const SCALE := 0.15
+const SCALE := 0.207
 
 var camera: Camera3D
 var hotbar: Hotbar
