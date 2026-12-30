@@ -20,6 +20,11 @@ func _run() -> void:
 	await process_frame
 
 	_check("the hud owns a hotbar", hud.hotbar != null)
+	_check("the hud shows the dimension name", hud.dimension_label != null
+		and hud.dimension_label.text == "Overworld",
+		hud.dimension_label.text if hud.dimension_label != null else "")
+	hud.set_dimension("The Dark")
+	_check("the dimension label follows the active dimension", hud.dimension_label.text == "The Dark")
 	_check("the open_palette action is mapped", InputMap.has_action("open_palette"))
 	_check("the hotbar shows nine slots", hud.slot_labels.size() == 9,
 		"got %d" % hud.slot_labels.size())

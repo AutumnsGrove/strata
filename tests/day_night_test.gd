@@ -61,6 +61,24 @@ func _run() -> void:
 	_check("sixty small advances equal one big one", is_equal_approx(stepped_driver.time, 150.0),
 		"got %f" % stepped_driver.time)
 
+	# Suspended lighting (D107): the dark dimension keeps the clock ticking without moving lights.
+	driver.override_lighting = true
+	var time_frozen := driver.time
+	var sun_frozen := sun.light_energy
+	var ambient_frozen := world.environment.ambient_light_energy
+	driver.advance(DayCycle.CYCLE_SECONDS / 4.0)
+	_check("suspended lighting keeps the clock ticking",
+		not is_equal_approx(driver.time, time_frozen), "time %f" % driver.time)
+	_check("suspended lighting leaves the sun alone",
+		is_equal_approx(sun.light_energy, sun_frozen))
+	_check("suspended lighting leaves the ambient alone",
+		is_equal_approx(world.environment.ambient_light_energy, ambient_frozen))
+	driver.override_lighting = false
+	driver.apply()
+	_check("resuming lighting applies the current time again",
+		not is_equal_approx(sun.light_energy, sun_frozen),
+		"energy %f" % sun.light_energy)
+
 	# Sad route: a driver with nothing wired in still advances without crashing.
 	var bare := DayNight.new()
 	bare.start_time = 0.0

@@ -79,6 +79,66 @@ func _run() -> void:
 	_check("the empty slot places nothing", not interaction.place_selected())
 	_check("the cell stays air", world.get_block(8, surface, 8) == BlockTable.AIR)
 
+	# S7: right-clicking inside a valid frame holding a frame block ignites it instead of placing
+	# a block (D107), and breaking the ring or filling a portal puts the portal out.
+	var frame_x := 12
+	var frame_y := 90
+	var frame_z := 12
+	for row in range(-1, 4):
+		for col in range(-1, 3):
+			var edge := row == -1 or row == 3 or col == -1 or col == 2
+			if edge:
+				world.set_block(frame_x + col, frame_y + row, frame_z, BlockTable.DARK_BRICK)
+	hotbar.assign(BlockTable.DARK_BRICK, 0)
+	hotbar.select(0)
+	camera.position = Vector3(13.5, 94.5, 15.5)
+	camera.look_at(Vector3(13.5, 90.5, 12.5), Vector3.UP)
+	await process_frame
+	var inside_target := interaction.target()
+	_check("aiming into the frame through its opening targets its bottom ring",
+		inside_target.get("block") == Vector3i(13, 89, 12)
+		and inside_target.get("previous") == Vector3i(13, 90, 12), str(inside_target))
+	_check("right-clicking inside holding dark brick ignites the frame",
+		interaction.place_selected())
+	var lit_ok := true
+	for y in range(90, 93):
+		for x in range(12, 14):
+			if world.get_block(x, y, frame_z) != BlockTable.PORTAL:
+				lit_ok = false
+	_check("the frame's opening fills with portal blocks", lit_ok)
+	_check("no brick was placed inside the opening",
+		world.get_block(13, 90, frame_z) == BlockTable.PORTAL)
+	_check("right-clicking a lit frame with dark brick keeps it lit and places nothing",
+		interaction.place_selected() and world.get_block(13, 90, frame_z) == BlockTable.PORTAL
+		and world.get_block(13, 94, frame_z) == BlockTable.AIR)
+	hotbar.assign(BlockTable.STONE, 0)
+	_check("placing a solid block into a lit portal succeeds", interaction.place_selected())
+	_check("the placed stone replaced the portal block",
+		world.get_block(13, 90, frame_z) == BlockTable.STONE)
+	_check("the rest of that portal went out",
+		world.get_block(12, 91, frame_z) == BlockTable.AIR
+		and world.get_block(13, 92, frame_z) == BlockTable.AIR)
+
+	# Light the frame again, then break a ring block: the portal goes out.
+	world.set_block(13, 90, frame_z, BlockTable.AIR)
+	hotbar.assign(BlockTable.DARK_BRICK, 0)
+	hotbar.select(0)
+	camera.position = Vector3(13.5, 94.5, 15.5)
+	camera.look_at(Vector3(13.5, 90.5, 12.5), Vector3.UP)
+	await process_frame
+	_check("the frame can be lit again", interaction.place_selected()
+		and world.get_block(13, 90, frame_z) == BlockTable.PORTAL)
+	camera.position = Vector3(13.5, 97.5, 12.5)
+	camera.rotation = Vector3(-PI * 0.5, 0.0, 0.0)
+	await process_frame
+	var ring_hit := interaction.target()
+	_check("aiming down at the ring targets a frame block",
+		ring_hit.get("block") == Vector3i(13, 93, 12), str(ring_hit))
+	_check("breaking the ring block succeeds", interaction.break_targeted())
+	_check("breaking a frame block puts the lit portal out",
+		world.get_block(13, 90, frame_z) == BlockTable.AIR
+		and world.get_block(12, 91, frame_z) == BlockTable.AIR)
+
 	# Out of reach: nothing to break or place.
 	hotbar.select(0)
 	camera.position = Vector3(8.5, float(surface + 20), 8.5)

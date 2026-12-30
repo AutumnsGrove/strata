@@ -196,6 +196,80 @@ func _run() -> void:
 		_check("the placed cobble is still there",
 			main.world.get_block(2, surface + 1, 2) == BlockTable.COBBLE)
 
+		# S7: a lit portal carries the player to the dark dimension at the same x/z and back,
+		# with the dark atmosphere applied and both dimensions' edits saved (D107).
+		var portal_world: World = main.world
+		var built := Portal.build_portal(portal_world.data, 4, 4)
+		_check("a portal can be built in the overworld", bool(built.get("built", false)),
+			str(built))
+		var portal_cell: Vector3i = built["cell"]
+		player.position = Vector3(float(portal_cell.x) + 0.5, float(portal_cell.y),
+			float(portal_cell.z) + 0.5)
+		main.portal_armed = true
+		main._process(0.0)
+		_check("stepping into the portal moves the player to the dark dimension",
+			portal_world.dimension_id == DimensionTable.DARK, portal_world.dimension_id)
+		_check("the dark dimension's data is active",
+			portal_world.data.dimension_id == DimensionTable.DARK
+			and portal_world.data.gen is RuinGen)
+		var live_hud: Hud = main.hud
+		_check("the HUD names the dark dimension",
+			live_hud != null and live_hud.dimension_label != null
+			and live_hud.dimension_label.text == "The Dark",
+			live_hud.dimension_label.text if live_hud != null and live_hud.dimension_label != null else "")
+		_check("the sun and moon are off in the dark dimension",
+			sun != null and not sun.visible and is_zero_approx(sun.light_energy)
+			and moon != null and not moon.visible and is_zero_approx(moon.light_energy))
+		var glow := main.get_node_or_null("DarkGlow") as DirectionalLight3D
+		_check("the dark dimension is lit by its dim fixed glow",
+			glow != null and glow.visible and is_zero_approx(glow.light_energy
+				- float(DimensionTable.record(DimensionTable.DARK)["glow_energy"])))
+		_check("the day/night clock is suspended in the dark dimension",
+			driver != null and driver.override_lighting)
+		if env != null and env.environment != null:
+			_check("the dark dimension's ambient and fog are applied",
+				is_equal_approx(env.environment.ambient_light_energy,
+					float(DimensionTable.record(DimensionTable.DARK)["ambient_energy"]))
+				and env.environment.fog_enabled)
+		_check("the player landed clear of the arrival portal",
+			not Portal.touches_portal(portal_world.data, player.position, 0.3, 1.8),
+			str(player.position))
+		_check("the arrival portal stands at the same x/z in the dark dimension",
+			not Portal.find_lit_near(portal_world.data, portal_cell.x, portal_cell.z).is_empty())
+		_check("the dark world streamed around the landing",
+			not portal_world.views.is_empty()
+			and portal_world.center == World.chunk_of(player.position))
+		_check("the arrival portal's edits mark the world dirty", main.dirty)
+		main.save_world()
+		var both_saved: Dictionary = main.store.load_edits("test-world")
+		var saved_dims: Dictionary = both_saved.get("dimensions", {})
+		_check("the save writes both dimensions' edits",
+			bool(both_saved.get("ok", false))
+			and saved_dims.has(DimensionTable.OVERWORLD)
+			and saved_dims.has(DimensionTable.DARK), str(saved_dims.keys()))
+
+		# The dark portal sends the player back to the overworld near the first portal.
+		var dark_portal := Portal.find_lit_near(portal_world.data, portal_cell.x, portal_cell.z)
+		var dark_cell: Vector3i = dark_portal["cell"]
+		player.position = Vector3(float(dark_cell.x) + 0.5, float(dark_cell.y),
+			float(dark_cell.z) + 0.5)
+		main.portal_armed = true
+		main._process(0.0)
+		_check("stepping into the dark portal returns to the overworld",
+			portal_world.dimension_id == DimensionTable.OVERWORLD, portal_world.dimension_id)
+		_check("the sun comes back in the overworld",
+			sun != null and sun.visible and driver != null and not driver.override_lighting)
+		_check("the HUD names the overworld again",
+			live_hud != null and live_hud.dimension_label != null
+			and live_hud.dimension_label.text == "Overworld")
+		_check("the return landing is clear of portals",
+			not Portal.touches_portal(portal_world.data, player.position, 0.3, 1.8),
+			str(player.position))
+		_check("returning lands near the original x/z",
+			absf(player.position.x - (float(portal_cell.x) + 0.5)) < 2.0
+			and absf(player.position.z - (float(portal_cell.z) + 0.5)) < 2.0,
+			str(player.position))
+
 	# Returning to the list saves unsaved edits first (D95).
 	if main.world != null:
 		var edit_y: int = main.world.data.gen.height_at(6, 6)

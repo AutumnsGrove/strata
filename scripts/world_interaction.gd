@@ -1,10 +1,12 @@
 class_name WorldInteraction
 extends Node
 
-## S3: break and place blocks by raycast (D72, D74). The camera aims, `VoxelRaycast` finds the
-## target, left click breaks it and right click puts the hotbar's selected block into the empty
-## cell in front of the hit face. A block is never placed inside the player's own space, and the
-## empty hotbar slot (air) places nothing.
+## S3/S7: break and place blocks by raycast (D72, D74), and ignite portal frames (D107). The
+## camera aims, `VoxelRaycast` finds the target, left click breaks it and right click puts the
+## hotbar's selected block into the empty cell in front of the hit face. Right-clicking inside a
+## valid portal frame while holding dark brick or dark metal ignites it instead of placing the
+## block. Breaking a frame block (or a portal block) puts that portal out. A block is never placed
+## inside the player's own space, and the empty hotbar slot (air) places nothing.
 
 const BODY_HALF_WIDTH := 0.3
 const BODY_HEIGHT := 1.8
@@ -39,13 +41,19 @@ func target() -> Dictionary:
 	return VoxelRaycast.cast(origin, direction, reach, Callable(world, "get_block"))
 
 
-## Break the targeted block. False when nothing is targeted or the write is refused.
+## Break the targeted block. False when nothing is targeted or the write is refused. A broken
+## frame or portal block puts its portal out (D107).
 func break_targeted() -> bool:
 	var hit := target()
 	if hit.is_empty():
 		return false
 	var block: Vector3i = hit["block"]
-	return world.set_block(block.x, block.y, block.z, BlockTable.AIR)
+	var was_id := world.get_block(block.x, block.y, block.z)
+	if not world.set_block(block.x, block.y, block.z, BlockTable.AIR):
+		return false
+	for cell in Portal.sweep(world.data, block, was_id):
+		world.set_block(cell.x, cell.y, cell.z, BlockTable.AIR)
+	return true
 
 
 ## Put `block_id` into the empty cell in front of the targeted face.
@@ -61,14 +69,45 @@ func place_targeted(block_id: int) -> bool:
 	var cell: Vector3i = hit["previous"]
 	if _blocked_by_body(cell):
 		return false
-	return world.set_block(cell.x, cell.y, cell.z, block_id)
+	var was_id := world.get_block(cell.x, cell.y, cell.z)
+	if not world.set_block(cell.x, cell.y, cell.z, block_id):
+		return false
+	if was_id == BlockTable.PORTAL:
+		# Filling a portal block with something puts the rest of that portal out.
+		for portal_cell in Portal.sweep(world.data, cell, BlockTable.PORTAL):
+			world.set_block(portal_cell.x, portal_cell.y, portal_cell.z, BlockTable.AIR)
+	return true
 
 
-## Place whatever the hotbar has selected.
+## Place whatever the hotbar has selected — or ignite the portal frame being aimed into, when
+## holding a frame block (D107).
 func place_selected() -> bool:
 	if hotbar == null:
 		return false
-	return place_targeted(hotbar.selected_block())
+	var block_id := hotbar.selected_block()
+	if ignite_with(block_id):
+		return true
+	return place_targeted(block_id)
+
+
+## Ignite the frame whose inside is the cell in front of the targeted face, if `block_id` is a
+## frame block and the frame is valid. Returns true when a portal was lit.
+func ignite_with(block_id: int) -> bool:
+	if not BlockTable.is_frame_block(block_id) or world == null:
+		return false
+	var hit := target()
+	if hit.is_empty():
+		return false
+	var normal: Vector3i = hit["normal"]
+	if normal == Vector3i.ZERO:
+		return false
+	var inside: Vector3i = hit["previous"]
+	var frame := Portal.find_frame(world.data, inside)
+	if frame.is_empty():
+		return false
+	for cell: Vector3i in frame["cells"]:
+		world.set_block(cell.x, cell.y, cell.z, BlockTable.PORTAL)
+	return true
 
 
 func _blocked_by_body(cell: Vector3i) -> bool:

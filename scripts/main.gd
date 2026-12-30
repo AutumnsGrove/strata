@@ -1,15 +1,22 @@
 extends Node3D
 
-## Strata's root. S4: restores the window's remembered size and position (D43), opens on the world
-## list (D28, D87, D91), and when a world is chosen streams it around the player (D70), spawns the
-## player on the surface at the origin (D47), wires the hotbar HUD, the held-item preview and
-## break/place interaction (D74, D75, D80), and persists the world's edits on an autosave timer and
-## on quit (D92).
+## Strata's root. S4/S7: restores the window's remembered size and position (D43), opens on the
+## world list (D28, D87, D91), and when a world is chosen streams it around the player (D70),
+## spawns the player on the surface at the origin (D47), wires the hotbar HUD, the held-item
+## preview and break/place interaction (D74, D75, D80), persists the world's edits on an autosave
+## timer and on quit (D92), and runs the two dimensions (D107): the active dimension's atmosphere
+## is applied from its record, and standing in a lit portal carries the player to the other
+## dimension at the same x/z, finding or building a portal there.
 
 const PRIME_RADIUS := 2
 ## D47 puts the player at the origin; seed 2's lake is to the south-west, so spawn faces it.
 const SPAWN_YAW := 3.0 * PI / 4.0
 const AUTOSAVE_SECONDS := 30.0
+## The player's collision box for portal overlap: same capsule width and height as the body.
+const BODY_HALF_WIDTH := 0.3
+const BODY_HEIGHT := 1.8
+## Chunks loaded synchronously around an arrival point before streaming takes over.
+const ARRIVAL_PRIME_RADIUS := 1
 
 ## Injected so a test can write somewhere harmless instead of the real user://settings and worlds.
 @export var settings_path: String = WindowSettings.DEFAULT_PATH
@@ -26,6 +33,9 @@ var held: HeldItem
 var world_list: WorldList
 var dirty := false
 var autosave_elapsed := 0.0
+## True once the player has been clear of any portal block, so stepping through fires once and
+## the arrival never bounces straight back (D107).
+var portal_armed := true
 
 
 func _ready() -> void:
@@ -65,8 +75,7 @@ func start_world(chosen: Dictionary) -> void:
 	add_child(world)
 	var loaded := store.load_edits(str(meta.get("id", "")))
 	if bool(loaded.get("ok", false)):
-		var saved_dims: Dictionary = loaded.get("dimensions", {})
-		world.data.load_edits(saved_dims.get(DimensionTable.OVERWORLD, {}))
+		world.load_edits(loaded.get("dimensions", {}))
 		world.resume_water()
 	else:
 		push_warning("strata: %s" % str(loaded.get("error", "saved edits could not be loaded")))
@@ -102,9 +111,11 @@ func start_world(chosen: Dictionary) -> void:
 		add_child(held)
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	portal_armed = true
+	apply_dimension()
 
 
-## D47: the surface at the origin, whatever the seed puts there.
+## D47: the surface at the origin, whatever the seed puts there (the overworld's generator).
 func spawn_position() -> Vector3:
 	var height: int = world.data.gen.height_at(0, 0)
 	return Vector3(0.5, float(height + 1), 0.5)
@@ -117,7 +128,7 @@ func save_world() -> bool:
 	var id := str(meta.get("id", ""))
 	if id == "":
 		return false
-	if not store.save_edits(id, {DimensionTable.OVERWORLD: world.data.edits}):
+	if not store.save_edits(id, world.all_edits()):
 		return false
 	dirty = false
 	autosave_elapsed = 0.0
@@ -143,6 +154,7 @@ func _close_world() -> void:
 	meta = {}
 	dirty = false
 	autosave_elapsed = 0.0
+	portal_armed = true
 
 
 func _on_block_changed(_x: int, _y: int, _z: int, _id: int) -> void:
@@ -155,10 +167,97 @@ func _process(delta: float) -> void:
 	var player := get_node_or_null("Player") as Node3D
 	if player != null:
 		world.update_around(player.global_position)
+		_check_portal(player)
 	if dirty:
 		autosave_elapsed += delta
 		if autosave_elapsed >= AUTOSAVE_SECONDS:
 			save_world()
+
+
+## Step through a lit portal the player is standing in (D107): arrive at the same x/z in the other
+## dimension, beside a lit portal if one is already near there or in front of a newly built one.
+## The portal only fires again once the player has stepped clear of every portal block.
+func _check_portal(player: Node3D) -> void:
+	if not Portal.touches_portal(world.data, player.global_position, BODY_HALF_WIDTH, BODY_HEIGHT):
+		portal_armed = true
+		return
+	if not portal_armed:
+		return
+	teleport(player)
+
+
+## Carry the player through a portal to the other dimension. Returns true when the move happened.
+func teleport(player: Node3D) -> bool:
+	if world == null or player == null:
+		return false
+	var target := DimensionTable.other(world.dimension_id)
+	if target == "" or not world.datas.has(target):
+		return false
+	var target_data: WorldData = world.datas[target]
+	var arrival := Portal.ensure_portal(target_data, floori(player.global_position.x),
+		floori(player.global_position.z))
+	if not world.switch_dimension(target):
+		return false
+	var landing: Vector3 = arrival["landing"]
+	player.position = landing
+	if player is CharacterBody3D:
+		(player as CharacterBody3D).velocity = Vector3.ZERO
+	world.update_around(landing)
+	world.prime(landing, ARRIVAL_PRIME_RADIUS)
+	dirty = true
+	portal_armed = false
+	apply_dimension()
+	return true
+
+
+## Apply the active dimension's atmosphere from its record (D107): sky and ambient colours, fog,
+## and whether the sun, moon and fixed dark glow light the world. In a dimension without natural
+## light the day/night clock keeps ticking but the lights stay suspended until you return.
+func apply_dimension() -> void:
+	if world == null:
+		return
+	var record := DimensionTable.record(world.dimension_id)
+	if record.is_empty():
+		return
+	var natural := bool(record["natural_light"])
+	var env_node := get_node_or_null("Environment") as WorldEnvironment
+	if env_node != null and env_node.environment != null:
+		var environment := env_node.environment
+		if environment.sky != null and environment.sky.sky_material is ProceduralSkyMaterial:
+			var sky := environment.sky.sky_material as ProceduralSkyMaterial
+			sky.sky_top_color = record["sky_top_color"]
+			sky.sky_horizon_color = record["sky_horizon_color"]
+			sky.ground_bottom_color = record["ground_bottom_color"]
+			sky.ground_horizon_color = record["ground_horizon_color"]
+		environment.ambient_light_color = record["ambient_color"]
+		environment.ambient_light_energy = float(record["ambient_energy"])
+		environment.background_energy_multiplier = float(record["sky_energy"])
+		environment.fog_enabled = bool(record["fog_enabled"])
+		if bool(record["fog_enabled"]):
+			environment.fog_light_color = record["fog_color"]
+			environment.fog_density = float(record["fog_density"])
+	var day_night := get_node_or_null("DayNight") as DayNight
+	if day_night != null:
+		day_night.override_lighting = not natural
+		if natural:
+			day_night.apply()
+	var sun := get_node_or_null("Sun") as DirectionalLight3D
+	if sun != null:
+		sun.visible = natural
+		if not natural:
+			sun.light_energy = 0.0
+	var moon := get_node_or_null("Moon") as DirectionalLight3D
+	if moon != null:
+		moon.visible = natural
+		if not natural:
+			moon.light_energy = 0.0
+	var glow := get_node_or_null("DarkGlow") as DirectionalLight3D
+	if glow != null:
+		glow.visible = not natural
+		glow.light_energy = float(record["glow_energy"])
+		glow.light_color = record["glow_color"]
+	if hud != null:
+		hud.set_dimension(DimensionTable.name_of(world.dimension_id))
 
 
 func _notification(what: int) -> void:
