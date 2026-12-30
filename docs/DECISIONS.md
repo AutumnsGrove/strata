@@ -739,3 +739,15 @@ seed (blank picks a random one, anything non-numeric is refused), terrain style 
 D8), keep inventory (stored for D25), Create, and an inline error line. Loading or creating emits
 `world_chosen(meta)` with the world's metadata including its id; deleting removes the folder and
 refreshes. Simple labels, not the D37 pixel-art HUD.
+
+## D92 — The main scene opens on the world list and saves on a timer and on quit
+
+**2026-12-30.** Technical call for S4 (D28, D87). `main.gd` no longer builds a world in `_ready`:
+it opens on `WorldList` (stored under `world_store_path`, `user://worlds/` by default, injectable
+for tests). Choosing or creating a world calls `start_world(meta)`, which closes the list, builds
+the `World` from the world's seed, loads its saved edits from `edits.bin` into `WorldData` (a
+corrupt file warns and starts from the seed), spawns the player as in D47/D71, and wires the HUD,
+held item and break/place. `World` emits `block_changed` on every edit, marking the world dirty;
+`_process` saves after 30 seconds of accumulated play while dirty and on window close, together
+with the window settings. `save_world()` writes `edits.bin` and clears the dirty flag. Returning
+to the list is `show_world_list()` (a pause menu to reach it in-game waits for the HUD slice).

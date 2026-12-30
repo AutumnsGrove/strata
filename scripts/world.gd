@@ -12,6 +12,8 @@ extends Node3D
 ## a whole chunk build (D79). `prime` loads the ground under the player synchronously so nothing
 ## falls through at spawn, and `flush` finishes the queue for tests and captures.
 
+signal block_changed(x: int, y: int, z: int, id: int)
+
 const NEIGHBOURS: Array[Vector2i] = [
 	Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1),
 ]
@@ -231,6 +233,7 @@ func get_block(x: int, y: int, z: int) -> int:
 func set_block(x: int, y: int, z: int, id: int) -> bool:
 	if not data.set_block(x, y, z, id):
 		return false
+	block_changed.emit(x, y, z, id)
 	var position_chunk := WorldData.chunk_position_of(x, z)
 	_rebuild_at(position_chunk)
 	var local_x := WorldData.local_x(x)
