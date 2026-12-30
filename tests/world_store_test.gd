@@ -50,12 +50,32 @@ func _run() -> void:
 	_check("a non-numeric seed is refused",
 		store.create({"name": "Bad Seed", "seed": "abc"}).is_empty())
 
+	var big_seed: int = 9007199254740993   # 2^53 + 1: a JSON number would round this
+	var big := store.create({"name": "Big Seed", "seed": big_seed, "terrain": "hills",
+		"mode": "creative", "keep_inventory": false})
+	_check("a large seed is stored exactly", big.get("seed") == big_seed, str(big))
+	_check("a large seed loads back exactly", store.load_meta("big-seed").get("seed") == big_seed,
+		str(store.load_meta("big-seed")))
+	var meta_file := FileAccess.open(store.meta_path("big-seed"), FileAccess.READ)
+	var meta_text := meta_file.get_as_text()
+	meta_file.close()
+	_check("the seed is written as a string", meta_text.find('"seed": "%d"' % big_seed) >= 0,
+		meta_text)
+	var legacy_dir := ProjectSettings.globalize_path(TEMP_DIR + "/legacy")
+	DirAccess.make_dir_recursive_absolute(legacy_dir)
+	var legacy_meta := FileAccess.open(legacy_dir + "/world.json", FileAccess.WRITE)
+	legacy_meta.store_string('{"version": 1, "name": "Legacy", "seed": 7, "terrain": "hills", "mode": "creative", "keep_inventory": false}')
+	legacy_meta.close()
+	_check("a legacy numeric seed still loads", store.load_meta("legacy").get("seed") == 7,
+		str(store.load_meta("legacy")))
+	store.delete("legacy")
+
 	var listed := store.list()
-	_check("the store lists every world", listed.size() == 3, "got %d" % listed.size())
+	_check("the store lists every world", listed.size() == 4, "got %d" % listed.size())
 	var names: Array = []
 	for entry in listed:
 		names.append(entry.get("name"))
-	_check("the list is ordered by name", names == ["!!!", "My World", "My World"], str(names))
+	_check("the list is ordered by name", names == ["!!!", "Big Seed", "My World", "My World"], str(names))
 	_check("listed worlds carry their id", listed[0].has("id") and listed[0].has("seed"))
 
 	_check("loading a world's metadata returns it", store.load_meta("my-world").get("name") == "My World")
@@ -90,19 +110,19 @@ func _run() -> void:
 	var broken_meta := FileAccess.open(broken_dir + "/world.json", FileAccess.WRITE)
 	broken_meta.store_string("{oops")
 	broken_meta.close()
-	_check("a broken world folder is skipped by the list", store.list().size() == 3,
+	_check("a broken world folder is skipped by the list", store.list().size() == 4,
 		"got %d" % store.list().size())
 	_check("a broken world folder does not load", store.load_meta("broken").is_empty())
 
 	_check("deleting a world succeeds", store.delete("my-world-2"))
-	_check("the deleted world is gone from the list", store.list().size() == 2)
+	_check("the deleted world is gone from the list", store.list().size() == 3)
 	_check("the deleted world's folder is gone", not DirAccess.dir_exists_absolute(
 		ProjectSettings.globalize_path(store.world_dir("my-world-2"))))
 	_check("deleting a missing world fails", not store.delete("my-world-2"))
 	_check("deleting with a path in the id fails", not store.delete("../escape"))
 
 	var moved := WorldStore.new(TEMP_DIR)
-	_check("a fresh store on the same folder sees the same worlds", moved.list().size() == 2)
+	_check("a fresh store on the same folder sees the same worlds", moved.list().size() == 3)
 	_check("a fresh store reads the saved edits",
 		moved.load_edits("my-world").get("edits") == edits)
 

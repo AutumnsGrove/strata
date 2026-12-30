@@ -37,8 +37,10 @@ func _ready() -> void:
 	show_world_list()
 
 
-## Close any running world and show the D28 world list.
+## Close any running world and show the D28 world list. Unsaved edits are saved first (D95).
 func show_world_list() -> void:
+	if world != null and dirty:
+		save_world()
 	_close_world()
 	world_list = WorldList.new()
 	world_list.name = "WorldList"

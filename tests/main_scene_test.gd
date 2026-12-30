@@ -196,9 +196,22 @@ func _run() -> void:
 		_check("the placed cobble is still there",
 			main.world.get_block(2, surface + 1, 2) == BlockTable.COBBLE)
 
-	# Back to the list: the saved world shows up with its name and seed.
-	main.show_world_list()
-	await process_frame
+	# Returning to the list saves unsaved edits first (D95).
+	if main.world != null:
+		var edit_y: int = main.world.data.gen.height_at(6, 6)
+		main.world.set_block(6, edit_y, 6, BlockTable.AIR)
+		_check("an edit in the reloaded world marks it dirty", main.dirty)
+		main.show_world_list()
+		await process_frame
+		_check("returning to the list saves the edits", not main.dirty)
+		var after_return: Dictionary = main.store.load_edits("test-world")
+		var restored := WorldData.new(2)
+		restored.load_edits(after_return.get("edits", {}))
+		_check("the edit made before returning is on disk",
+			restored.get_block(6, edit_y, 6) == BlockTable.AIR)
+	else:
+		main.show_world_list()
+		await process_frame
 	_check("the world list shows the saved world", main.world_list != null
 		and main.world_list.load_buttons.size() == 1,
 		"rows %d" % (main.world_list.load_buttons.size() if main.world_list != null else -1))

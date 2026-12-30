@@ -85,12 +85,24 @@ func load_meta(id: String) -> Dictionary:
 	if int(raw.get("version", 0)) != META_VERSION:
 		return {}
 	var name := str(raw.get("name", "")).strip_edges()
-	if name == "" or not (raw.get("seed") is int) and not (raw.get("seed") is float):
+	if name == "":
+		return {}
+	var seed_value := 0
+	var raw_seed: Variant = raw.get("seed")
+	if raw_seed is String:
+		var seed_text: String = raw_seed
+		if not seed_text.is_valid_int():
+			return {}
+		seed_value = seed_text.to_int()
+	elif raw_seed is int or raw_seed is float:
+		# Older saves wrote the seed as a JSON number; keep reading them.
+		seed_value = int(raw_seed)
+	else:
 		return {}
 	var record := {
 		"id": id,
 		"name": name,
-		"seed": int(raw["seed"]),
+		"seed": seed_value,
 		"terrain": str(raw.get("terrain", "hills")),
 		"mode": str(raw.get("mode", "creative")),
 		"keep_inventory": bool(raw.get("keep_inventory", false)),
@@ -153,7 +165,9 @@ func _write_meta(id: String, meta: Dictionary) -> bool:
 	var record := {
 		"version": META_VERSION,
 		"name": str(meta.get("name", "")),
-		"seed": int(meta.get("seed", 0)),
+		# Stored as a string: JSON numbers are floats in Godot and would lose precision for seeds
+		# above 2^53 (D95).
+		"seed": str(int(meta.get("seed", 0))),
 		"terrain": str(meta.get("terrain", "hills")),
 		"mode": str(meta.get("mode", "creative")),
 		"keep_inventory": bool(meta.get("keep_inventory", false)),
