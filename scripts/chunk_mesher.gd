@@ -267,6 +267,12 @@ static func _base_height(blocks: PackedByteArray, accessor: bool, block_at: Call
 ## the cell's own height.
 static func _corner_height(blocks: PackedByteArray, accessor: bool, block_at: Callable,
 		x: int, y: int, z: int, corner_x: int, corner_z: int) -> float:
+	# A falling cell (water above) stays a full column all the way to its bottom: it is not pulled
+	# down by the water spreading out around it, so the column meets the pool with no gap (D103).
+	var self_id := _at(blocks, accessor, block_at, x, y, z)
+	if BlockTable.is_water(self_id) \
+			and BlockTable.is_water(_at(blocks, accessor, block_at, x, y + 1, z)):
+		return 1.0
 	var sx := -1 if corner_x == 0 else 1
 	var sz := -1 if corner_z == 0 else 1
 	var best := 10.0

@@ -867,3 +867,21 @@ blue paint on the wall" and "the levels need to be smooth rather than jagged". T
   instead of stepping in hard 1/8 slabs, and the higher and lower surfaces meet at the shared
   edge with no wall between them. Faces against opaque blocks and equal-or-higher water stay
   culled.
+
+## D103 — A falling cell keeps its full height at the landing so no gap opens
+
+**2026-12-30.** Fixes what Autumn saw in the waterfall capture: "on the block face that the water
+is landing on it looks like the water isn't rendering there". The landing cell (a flowing cell
+with water above) had its corners smoothed down to the level-1 pool surface around it, while its
+top face was skipped (water above) and the column's bottom face was culled (water below), so no
+surface was drawn at the landing cell and the basin floor showed through a hole. Now a cell with
+water above keeps its corner heights at full 1.0: it is not pulled down by the water spreading
+around it, so its side draws the band from the pool surface up to the column and meets the
+column's bottom with no gap. `chunk_mesher_test` checks the full-height side and the closing band
+on a landing cell.
+
+## D104 — S6 was accepted
+
+**2026-12-30.** Autumn's verdict on S6 after the translucent, smooth water and the landing fix:
+"u fixed it ! nice work" (with "that looks a lot better" on the look pass before it). Water flow
+ships as captured in `docs/CAPTURES.md`; the ladder moves to S7.

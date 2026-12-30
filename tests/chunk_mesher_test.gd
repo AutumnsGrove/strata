@@ -249,6 +249,21 @@ func _run() -> void:
 	_check("the higher top face is a sloped quad, not a flat slab", slope_faces,
 		str(high_corners))
 
+	# Where a falling column lands in a pool, the column stays full height and its side closes the
+	# gap down to the pool surface instead of leaving a hole on the landing block (D103).
+	var landing := Section.new()
+	landing.set_block(0, 2, 0, BlockTable.WATER)
+	landing.set_block(0, 1, 0, BlockTable.water_id(1))
+	landing.set_block(1, 1, 0, BlockTable.water_id(1))
+	var landing_faces: Array = ChunkMesher.collect(landing).get("water", [])
+	_check("a falling cell keeps its full height at the landing",
+		is_equal_approx(_side_top_height(landing_faces, Vector3(-1, 0, 0)), 2.0),
+		"side top %f" % _side_top_height(landing_faces, Vector3(-1, 0, 0)))
+	_check("a band closes the gap between the column and the pool surface",
+		_find_face(landing_faces, Vector3(1, 0, 0), 1.875, 2.0))
+	_check("the pool surface next to the landing stays at level 1's height",
+		_has_flat_top_at(landing_faces, 1.875))
+
 	var walled_water := Section.new()
 	walled_water.set_block(0, 0, 0, BlockTable.WATER)
 	walled_water.set_block(1, 0, 0, BlockTable.STONE)
@@ -293,6 +308,30 @@ func _run() -> void:
 		"got %d" % _collision_faces(ChunkMesher.collision_mesh(walled_collision, all_stone)))
 
 	_finish()
+
+
+func _top_corner_at(faces: Array, x: float, y: float) -> bool:
+	for face in faces:
+		if face["normal"] != Vector3.UP:
+			continue
+		for corner: Vector3 in face["corners"]:
+			if is_equal_approx(corner.x, x) and is_equal_approx(corner.y, y):
+				return true
+	return false
+
+
+func _has_flat_top_at(faces: Array, y: float) -> bool:
+	for face in faces:
+		if face["normal"] != Vector3.UP:
+			continue
+		var corners: Array = face["corners"]
+		var flat := true
+		for corner: Vector3 in corners:
+			if not is_equal_approx(corner.y, y):
+				flat = false
+		if flat:
+			return true
+	return false
 
 
 func _corner_heights(faces: Array, normal: Vector3) -> Array:
