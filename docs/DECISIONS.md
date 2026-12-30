@@ -540,3 +540,11 @@ origin, D47 — and primes a 2-chunk radius around them before the first physics
 recentres streaming on the player. The scene's `WorldEnvironment` is renamed `Environment` so
 `World` is the streaming node. `DemoChunk` and `grass_block.tscn` stay as the S2/S1 contained
 proofs.
+
+## D72 — Break/place targets by a grid-walk raycast
+
+**2026-12-30.** Technical call for S3 (D29, D66). `VoxelRaycast.cast` walks the voxel grid
+(Amanatides & Woo) from the camera along its view direction and returns the first solid block, the
+face it entered through (pointing back at the ray), the empty voxel in front of that face, and the
+distance. It is pure math over a block lookup, so no physics bodies are involved and a headless
+test can aim it anywhere; non-solid water is passed through, and the reach is 6 blocks.
