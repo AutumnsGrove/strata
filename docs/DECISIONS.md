@@ -959,3 +959,42 @@ after a chunk regenerates.
   tagged with its dimension index; version 1 files still load as overworld edits and are written
   back as version 2. `WorldStore` saves and loads a `{dimension id: edits}` map, `World` keeps one
   `WorldData` and `WaterSim` per dimension and switches between them.
+
+## D108 — S7 was accepted; how the dimensions are wired
+
+**2026-12-30.** Autumn's verdict on S7: "theres like a structure and everything! wow! ok so lets
+confirm all of these are good shots. its very dark and moody in the dark dimension. big fan of
+this." Accepted as-is; all seven S7 captures confirmed good shots (see `docs/CAPTURES.md`).
+
+Technical calls made while building D107, recorded for the next slice:
+
+- **One `WorldData` and one `WaterSim` per dimension** in `World` (`datas`/`waters` keyed by
+  dimension id, `data`/`water` pointing at the active one). `switch_dimension(id)` tears down the
+  views, clears the old dimension's water queue and unloads its chunks, then reattaches
+  `chunk_generated` to the new dimension; the caller re-streams around the arrival point.
+  `World.all_edits()` / `load_edits(saved)` move a `{dimension id: edits}` map.
+- **Save version 2** keeps one `edits.bin`: each edit is now 14 bytes, tagged with the dimension
+  index from the table; version 1 files still decode as overworld edits and are written back as
+  version 2. Unknown dimension indices are refused like unknown block ids.
+- **Portals (`Portal`)** are pure over `WorldData`: `find_frame` looks for a rectangular ring of
+  dark brick/metal in either vertical plane around a clear inside (portal blocks count as clear
+  so a lit portal still reads as a frame); `light` fills the opening; `sweep` puts a portal out
+  when a ring block or a portal block is broken, while a block broken beside an intact frame
+  leaves it lit. Landing places are chosen beside the frame over solid, clear ground, preparing
+  a side if both are boxed in.
+- **Arrival walking (`main`)** checks the player's box against portal blocks each frame and
+  teleports on overlap once armed; it only re-arms after the player is clear of every portal
+  block, so there is no bounce-back and no timer. `Portal.build_portal` builds a 4×5 frame on the
+  surface at the same x/z with the opening bottom row at foot level, corners in dark metal, and a
+  cleared landing cell in front.
+- **Dark dimension atmosphere** lives in `DimensionTable`: sky colours near-black, ambient colour
+  (0.42, 0.45, 0.62) at 0.5, sky energy 0.6, depth fog (0.09, 0.08, 0.14) at 0.012, and a fixed
+  cold `DarkGlow` directional light at 0.3 (exported on `scenes/main.tscn`, hidden in daylight).
+  `DayNight.override_lighting` keeps the clock ticking in the dark while leaving the sun, moon and
+  ambient untouched. The HUD shows the dimension name top-left. The portal tile's material has
+  emission (0.3, 0.12, 0.6) at 0.8 so it glows without washing out its swirl.
+- **Structure placement today:** `RuinGen` is a per-cell hash placer — each 24×24 cell rolls for
+  a ruin from the seed and cell alone and stamps a broken ring, floor, machine and sometimes an
+  unlit portal frame, all kept inside its own cell so chunk seams always match. It is not a
+  general structure/template system yet; Autumn's note that "we could develop villages later"
+  is a future rung idea that can grow from this placement rule.
