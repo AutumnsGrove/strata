@@ -376,3 +376,12 @@ and baked for review rather than settled hex-by-hex up front. Stone, cobble, san
 and ring top), leaves and water join grass, dirt and the player tiles in `textures/palette.txt`,
 picked to sit beside the S1 greens and browns. Water and leaves are recorded as non-opaque in the
 block table so their faces draw; water flow itself is S6.
+
+## D57 — Blocks are byte ids in a table; sections are 4096 bytes
+
+**2026-12-29.** Technical call for S2 (D6, D55). `BlockTable` gives every block a byte id (0 is
+air) and a record naming its top, side and bottom tile plus `opaque` (hides the neighbour's face)
+and `solid` (collides). `Section` holds one `PackedByteArray` of 4096 ids with out-of-range reads
+as air and refused writes; `Chunk` holds 24 sections and maps world y (-64..319) to a section and
+local y. All three are pure data with no node or tree dependency, tested headless over known
+blocks.
