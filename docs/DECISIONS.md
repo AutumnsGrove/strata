@@ -479,3 +479,15 @@ the "walled in" test verifies. `chunk_view_test` now pins the demo chunk's rende
 - **Block picking is the full D29 hotbar.** Nine slots, keys 1–9 select, mouse wheel cycles, and
   E opens a searchable palette that assigns a block to the current slot — with simple text labels
   rather than the D37 pixel-art HUD, which still waits for survival.
+
+## D67 — The S3 generator: seeded hills, lakes and trees
+
+**2026-12-30.** Technical call for S3 (D18, D66). `WorldGen` is pure data over a seed: two
+`FastNoiseLite` fields — hills at amplitude 26 and frequency 0.008 around base height 68, detail at
+amplitude 3 and frequency 0.031 — give heights roughly 50–85 around sea level 64. Columns below
+sea level fill with water up to 64; sand covers the shore and lake bed (height ≤ 65) to depth 3,
+grass covers dry ground with three dirt under it, and stone runs to the world floor. Trees are
+placed by a hash per 5×5 cell (55% of cells) on dry grass only, 4–6 wood tall with the classic
+five-layer leaf canopy; wood wins over a neighbouring tree's leaves so overlapping canopies never
+hide a trunk. `generate_chunk` stamps trees rooted within leaf reach of the chunk, so a fixed seed
+generates byte-identical chunks regardless of order. Caves wait for a later rung (D66).
