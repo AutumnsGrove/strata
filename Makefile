@@ -1,6 +1,7 @@
 # `make check` is the one command to remember. The pre-commit hook, CI and a push all run it.
 GODOT ?= godot
 GDA ?= gda
+TEST_TIMEOUT ?= 60
 MAIN_SCENE := res://scenes/main.tscn
 
 .PHONY: check check-fast test validate guard run gitleaks textures import
@@ -12,7 +13,7 @@ import:
 	@$(GODOT) --headless --quiet --path . --import
 
 test: import
-	@set -e; for t in tests/*_test.gd; do echo "test: $$t"; $(GODOT) --headless --path . --script "res://$$t"; done
+	@set -e; for t in tests/*_test.gd; do echo "test: $$t"; timeout $(TEST_TIMEOUT) $(GODOT) --headless --path . --script "res://$$t"; done
 
 validate:
 	@bash scripts/validate.sh
