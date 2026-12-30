@@ -30,3 +30,5 @@ k #4f8f35 leaves_light
 v #3a6fd8 water
 V #2f5cc0 water_shade
 x #4a80e8 water_light
+m #3f3f3f cobble_gap
+q #b6b6b6 cobble_highlight
