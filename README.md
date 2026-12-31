@@ -1,5 +1,7 @@
 # Strata
 
+<img src="icon/strata.png" alt="Strata icon: a sliced voxel chunk showing its layers, with a tree on top" width="160">
+
 A voxel world in Godot 4, built to learn game-making on ground allowed to break: textured blocks, an
 editable world, and systems that connect.
 
@@ -14,6 +16,7 @@ make test           # headless checks
 make validate       # gda static validate + preflight (local tooling)
 make check          # test + guard, what the hook and CI run
 make textures       # bake textures/**/*.txt to PNG
+make icon           # redraw the app icon from the block textures (macOS)
 godot -e --path .   # open the editor
 ```
 
@@ -26,7 +29,9 @@ and MCP server.
 |---|---|
 | `project.godot` | The Godot project, text |
 | `textures/` | Textures as 16×16 text grids and their baked PNGs |
-| `tools/` | Thin dev-only helper scripts (texture baker, capture) |
+| `tools/` | Thin dev-only helper scripts (texture baker, icon drawer, capture) |
+| `icon/` | The app icon the running game shows, written by `make icon` |
+| `design/icon/` | The square icon masters, including the drafts not chosen |
 | `scenes/` | `.tscn` scenes, text and diffable |
 | `scripts/` | GDScript |
 | `tests/` | Headless `SceneTree` checks, one `*_test.gd` per rung or system |
