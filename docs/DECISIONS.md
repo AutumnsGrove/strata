@@ -1056,3 +1056,39 @@ bottom. and it looks like regular sky. theres no feeling or visual of being unde
   (less plain boxes, better roofs/openings/detail) and a denser layout than one straight lane
   (more buildings, a cross-lane or little square, details like a well/lamps/gardens).
 - The S8 verdict is still open until the recaptured villages and water are shown.
+
+
+## D113 — S8 accepted: structures, villages, swimming and the underwater look
+
+**2026-12-31.** Autumn's verdict on the recaptured S8 look pass: "looks good looks good" —
+accepted across the redesigned village, the open well, the underwater look and the converted dark
+ruins, after she walked the first village pass and asked for both a village redesign and real water
+feel (D112).
+
+- **Structure templates (`Structure`, `StructureTable`, `StructurePlacer`):** named rotatable
+  block templates authored as bottom-to-top text layers like the textures (`.` explicit air, space
+  leave, legend chars for block ids); quarter-turn rotation; `has_footing`/`is_grounded` allow a
+  roof eave overhanging untouched ground with no foundation under it. `StructurePlacer` is the
+  deterministic cell-grid placer: placements stay one block inside their cell, floors sit at the
+  highest ground under the footprint, a foundation fills below footing columns, and chunk stamping
+  matches `block_at`. `RuinGen` and `WorldGen` both use it; hashes moved to `TerrainGen`.
+- **Dark ruins on templates:** three ruin templates (room, room with a stacked machine, room with
+  an unlit 4×5 portal frame) rolled per 24×24 cell and rotated, dark brick foundation, dark look
+  kept as approved in D108.
+- **Villages (`VillagePlacer`):** 96×96 cells at 0.45 chance; two 2-wide 46-block path lanes
+  crossing in a plus, a 5×5 path plaza with an open 3×3 cobble well (water source in the middle),
+  and 3–6 gabled houses in the four quadrants — one long or two small per quadrant, cobble bases,
+  plank walls with tall windows, wood corner posts, stepped plank gable roofs with wood ridge caps
+  and one-block eaves overhanging the lanes, and cobble chimneys. Only dry grass builds; each
+  footprint checks relief (5 for houses, 2 for the well); path only on dry grass and never under a
+  footing (eaves fine); no two buildings overlap; trees never root in a footprint.
+- **New blocks (D111):** planks (id 20) and path (id 21), 16×16 text-grid tiles with six new
+  palette chars; placeable from the palette.
+- **Water feel (D112):** `Player` reads a `water_probe` callable wired by `main` to the active
+  dimension. Shallow water (feet wet, chest dry) is wading at 0.6 walk speed; deeper water swims
+  at 3.2 speed: jump rises at 3.5, descend dives at 3.5, no input sinks gently at 1.2 with 18
+  drag, and leaving the water at the surface puts the player on land. Flying ignores water.
+- **Underwater look:** while the active camera sits in a water block, `main` applies fog
+  (0.06, 0.27, 0.34) at 0.12 density, fog-sky 1.0, ambient colour (0.32, 0.52, 0.58) and shows a
+  screen tint ColorRect (0.05, 0.35, 0.45, 0.28); surfacing re-runs `apply_dimension()` to restore
+  the dimension's own atmosphere (so it works in both dimensions).

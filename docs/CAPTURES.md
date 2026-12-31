@@ -156,4 +156,5 @@ Also checked: `make check` green (35 tests), `make validate` valid and clean.
 | `s8-dark-room.png` | Inside that ruin, facing the unlit portal frame close up in the dim cold glow. |
 | `s8-dark-machine.png` | Inside a machine ruin: the stacked machine's amber lights against the dark casing, broken walls around. |
 
-**Verdict:** pending Autumn's look at the captures and swim windowed.
+**Verdict (2026-12-31, D113):** "looks good looks good" — accepted: the redesigned village,
+the open well, the swimming/underwater look and the template-built dark ruins all confirmed.
