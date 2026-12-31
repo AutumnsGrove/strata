@@ -15,6 +15,7 @@ var id: String = ""
 var size: Vector3i = Vector3i.ZERO
 ## Local Vector3i -> block id for every non-leave cell (explicit AIR included).
 var blocks: Dictionary = {}
+var _columns: Dictionary = {}
 
 
 ## Build a template from bottom-to-top layers of text rows. Returns null when the layers are
@@ -92,6 +93,20 @@ func footprint() -> Array[Vector2i]:
 	return result
 
 
+## Whether the template touches local column x, z at any height.
+func covers_column(x: int, z: int) -> bool:
+	if _columns.is_empty():
+		_ensure_columns()
+	return _columns.has(Vector2i(x, z))
+
+
+func _ensure_columns() -> void:
+	_columns.clear()
+	for key in blocks:
+		var cell: Vector3i = key
+		_columns[Vector2i(cell.x, cell.z)] = true
+
+
 ## Whether every footprint column has a solid block at floor level, so a placement can ground it.
 func is_grounded() -> bool:
 	for column in footprint():
@@ -107,6 +122,7 @@ func rotated(turns: int) -> Structure:
 	result.id = id
 	result.size = size
 	result.blocks = blocks.duplicate()
+	result._columns = _columns.duplicate() if not _columns.is_empty() else {}
 	for _step in steps:
 		var next := Structure.new()
 		next.id = id
