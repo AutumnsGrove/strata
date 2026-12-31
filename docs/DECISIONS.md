@@ -1018,3 +1018,25 @@ Godot's import.
 
 Autumn picked **strata** over the provisional island of D109: "i like the secnd one WITHOUT the
 portal. it doesnt need to be a focused thing on it". The portal is not part of the icon.
+
+## D111 — S8 is structures and villages: a template system, ruins on it, villages in the overworld
+
+**2026-12-31.** With S7 merged, Autumn picked **structures and villages** over the survival pass as
+the next slice, and chose to **add new tiles** for villages rather than reuse existing blocks only.
+
+- **Ladder reorder:** structures and villages becomes S8; the survival pass moves to S9. The ladder
+  is hers to reorder (D5).
+- **Scope:** a `Structure` record (named, rotatable block template authored as text layers like the
+  textures) and a deterministic cell-grid placer; S7's dark-dimension ruins are converted to
+  templates on it, still carrying machines and rare unlit portal frames; and villages appear in the
+  overworld in the same slice.
+- **New village blocks:** two new 16×16 text-grid tiles — planks (id 20) for house walls and roofs,
+  and path (id 21) for village lanes — baked the usual way.
+- **Judgement calls made while scoping (flag if you disagree):**
+  - Templates are authored as bottom-to-top layers of text grids (`. ` air/clear, ` ` leave, a
+    legend char per block), so a structure diffs as plainly as a texture.
+  - Rotation is quarter turns; a placement computes its rotated footprint and stays one block
+    inside its own cell so chunk seams always match.
+  - A village is a small deterministic set of houses (and a path lane, and a well) inside one
+    larger cell, only on dry grass with each building's own footing levelled by its foundation.
+  - Trees never cut through a structure footprint.

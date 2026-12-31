@@ -67,7 +67,8 @@ verdict.
 | S5 Streaming | Folded into S3 — chunks load and unload around the player there (D66) | absorbed |
 | S6 One connected system | Extensibility proof: water flow — sources, levels, falling and spreading, touching neighbouring blocks (D21) | **done** |
 | S7 Dimensions | The overworld and one dark dimension joined by portals linking matching coordinates; more as data later (D12) | **done** |
-| S8 Survival pass | The survival layer over the creative base: mobs, hunger, health, crafting, mechanics (D8). Its slices are open | open |
+| S8 Structures and villages | Structure templates and a deterministic cell placer; S7's ruins on it; villages (with planks and path tiles) in the overworld (D111) | **in progress** |
+| S9 Survival pass | The survival layer over the creative base: mobs, hunger, health, crafting, mechanics (D8). Its slices are open | open |
 
 Settled by the Q&A on 2026-12-29:
 
@@ -108,4 +109,6 @@ Technical calls (chunk dimensions, save format, block size) are made in code and
 | S1 One textured block | done — `make check` green, four shots in `docs/CAPTURES.md`, Autumn's verdict in D54 |
 | S2 One chunk | done — `make check` green, five shots in `docs/CAPTURES.md`, Autumn's verdict in D63 |
 | S3 A world that connects | done — `make check` green, eight shots in `docs/CAPTURES.md`, Autumn's verdict in D78, held item and smoother streaming in D80/D81 |
-| S4–S8 | planned, order open |
+| S4–S7 | done |
+| S8 Structures and villages | in progress |
+| S9 Survival pass | planned, after S8 |
