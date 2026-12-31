@@ -4,7 +4,7 @@ GDA ?= gda
 TEST_TIMEOUT ?= 60
 MAIN_SCENE := res://scenes/main.tscn
 
-.PHONY: check check-fast test validate guard run gitleaks textures import
+.PHONY: check check-fast test validate guard run gitleaks textures icon import
 
 check: test guard ## everything CI requires
 check-fast: check ## the pre-commit hook alias
@@ -34,6 +34,9 @@ guard:
 
 textures:
 	python3 tools/bake_textures.py
+
+icon: ## macOS only: redraw the app icon
+	PYTHONDONTWRITEBYTECODE=1 python3 tools/make_icon.py
 
 run:
 	$(GODOT) --path .
