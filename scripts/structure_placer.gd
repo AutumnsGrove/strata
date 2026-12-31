@@ -145,7 +145,7 @@ func _placement_block_at(placement: Dictionary, x: int, y: int, z: int) -> int:
 	var ly := y - floor_y
 	if ly < 0:
 		var foundation: int = placement["foundation"]
-		if foundation >= 0 and y > terrain.height_at(x, z):
+		if foundation >= 0 and structure.has_footing(lx, lz) and y > terrain.height_at(x, z):
 			return foundation
 		return Structure.LEAVE
 	if ly >= structure.size.y:
@@ -170,7 +170,7 @@ func _stamp_placement(chunk: Chunk, origin_x: int, origin_z: int, placement: Dic
 			if not structure.covers_column(lx, lz):
 				continue
 			var surface := terrain.height_at(world_x, world_z)
-			if foundation >= 0:
+			if foundation >= 0 and structure.has_footing(lx, lz):
 				for y in range(surface + 1, floor_y):
 					if y >= Chunk.MIN_Y and y <= Chunk.MAX_Y:
 						_set_generated(chunk, world_x - origin_x, y, world_z - origin_z, foundation)

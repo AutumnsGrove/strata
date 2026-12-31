@@ -107,12 +107,25 @@ func _ensure_columns() -> void:
 		_columns[Vector2i(cell.x, cell.z)] = true
 
 
-## Whether every footprint column has a solid block at floor level, so a placement can ground it.
+## Whether a footprint column has a solid block at floor level, so it needs a foundation under it.
+## A column that only starts higher up (a roof eave overhanging the ground) has no footing.
+func has_footing(x: int, z: int) -> bool:
+	return BlockTable.is_solid(block_at(Vector3i(x, 0, z)))
+
+
+## Whether every footprint column is grounded or is a clear overhang, with at least one footing.
+## A hole in the floor (explicit air at y 0) is refused; a column left untouched at y 0 and used
+## higher up (an eave) is allowed.
 func is_grounded() -> bool:
+	var footings := 0
 	for column in footprint():
-		if not BlockTable.is_solid(block_at(Vector3i(column.x, 0, column.y))):
+		var base := block_at(Vector3i(column.x, 0, column.y))
+		if base == LEAVE:
+			continue
+		if not BlockTable.is_solid(base):
 			return false
-	return not footprint().is_empty()
+		footings += 1
+	return footings > 0
 
 
 ## A copy rotated clockwise (viewed from above) by `turns` quarter turns about y.

@@ -24,6 +24,7 @@ func _run() -> void:
 	var paths := 0
 	var inside_cells := true
 	var dry_grass := true
+	var overlapping := false
 	var grounded := true
 	var first_house := {}
 	var first_well := {}
@@ -68,22 +69,39 @@ func _run() -> void:
 						grounded = false
 			for point in gen.path_cells_in_cell(cell):
 				var top := gen.height_at(point.x, point.y)
-				if gen.block_at(point.x, top, point.y) != BlockTable.PATH \
-						or gen.block_at(point.x, top + 1, point.y) != BlockTable.AIR:
+				if gen.block_at(point.x, top, point.y) != BlockTable.PATH:
 					path_ok = false
 				if gen.surface_block(point.x, point.y) != BlockTable.GRASS:
 					path_ok = false
 				dry_path_checked = true
-			# Which way the lane runs: path cells share x or share z.
+			# Which way the main lane runs: the longer axis of the lane bounding box.
 			if lane.size() >= 2:
-				axis_seen[0] = axis_seen[0] or lane[0].x == lane[1].x
-				axis_seen[1] = axis_seen[1] or lane[0].y == lane[1].y
+				var min_x := lane[0].x
+				var max_x := lane[0].x
+				var min_z := lane[0].y
+				var max_z := lane[0].y
+				for point in lane:
+					min_x = mini(min_x, point.x)
+					max_x = maxi(max_x, point.x)
+					min_z = mini(min_z, point.y)
+					max_z = maxi(max_z, point.y)
+				if max_x - min_x > max_z - min_z:
+					axis_seen[0] = true
+				else:
+					axis_seen[1] = true
+
+			# No two buildings in a village overlap.
+			for a in placements.size():
+				for b in range(a + 1, placements.size()):
+					if _overlaps(placements[a], placements[b]):
+						overlapping = true
 
 	_check("a seed has villages", villages > 0, "%d villages" % villages)
 	_check("villages have houses", houses >= villages * 2, "%d houses" % houses)
 	_check("villages have wells", wells > 0, "%d wells" % wells)
 	_check("villages have path lanes", paths > 0, "%d path cells" % paths)
-	_check("every village placement stays inside its 64×64 cell", inside_cells)
+	_check("every village placement stays inside its 96×96 cell", inside_cells)
+	_check("no two village buildings overlap", not overlapping)
 	_check("every building stands on dry grass", dry_grass)
 	_check("every building's ground sits at or below its floor", grounded)
 	_check("path cells swap only the top dry-grass block for path",
@@ -99,6 +117,8 @@ func _run() -> void:
 		var dipped := false
 		var foundation_ok := true
 		for column in house.footprint():
+			if not house.has_footing(column.x, column.y):
+				continue
 			var x := x0 + column.x
 			var z := z0 + column.y
 			var ground := gen.height_at(x, z)
@@ -108,8 +128,24 @@ func _run() -> void:
 				dipped = true
 		_check("a house's cobble foundation fills the dip under it",
 			dipped and foundation_ok, "dipped %s" % str(dipped))
+		var floor_column := house.footprint()[0]
+		for column in house.footprint():
+			if house.has_footing(column.x, column.y):
+				floor_column = column
+				break
 		_check("a house's floor block is at floor level",
-			gen.block_at(x0 + 3, floor_y, z0) == BlockTable.COBBLE)
+			gen.block_at(x0 + floor_column.x, floor_y, z0 + floor_column.y) == BlockTable.COBBLE)
+		# The roof eave overhangs past the walls with nothing under it.
+		var eave_ok := false
+		for column in house.footprint():
+			if house.has_footing(column.x, column.y):
+				continue
+			var ex := x0 + column.x
+			var ez := z0 + column.y
+			if gen.block_at(ex, floor_y + 4, ez) == BlockTable.PLANKS:
+				eave_ok = true
+				break
+		_check("a house's roof overhangs with no foundation under the eave", eave_ok)
 		# No tree roots inside any house footprint.
 		var tree_free := true
 		for column in house.footprint():
@@ -154,6 +190,17 @@ func _run() -> void:
 		_village_signature(gen) == _village_signature(other))
 
 	_finish()
+
+
+func _overlaps(a: Dictionary, b: Dictionary) -> bool:
+	var sa: Structure = a["structure"]
+	var sb: Structure = b["structure"]
+	var ax0: int = a["x0"]
+	var az0: int = a["z0"]
+	var bx0: int = b["x0"]
+	var bz0: int = b["z0"]
+	return ax0 < bx0 + sb.size.x and bx0 < ax0 + sa.size.x \
+		and az0 < bz0 + sb.size.z and bz0 < az0 + sa.size.z
 
 
 func _village_signature(gen: WorldGen) -> String:

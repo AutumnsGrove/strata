@@ -51,21 +51,23 @@ func _run() -> void:
 		and _placement_signature(placer.placements(Vector2i.ZERO))
 		== _placement_signature(other.placements(Vector2i.ZERO)))
 	_check("an empty cell has no placements", placer.placements(Vector2i(1, 0)).is_empty())
-	# The house sits on x 3..9, z 3..7 and the terrain max under it is 41.
+	# The house sits on x 3..11, z 3..9 (eaves included) and the terrain max under it is 41.
 	var floor_y: int = placer.placements(Vector2i.ZERO)[0]["floor_y"]
 	_check("the floor is the highest ground under the footprint", floor_y == 41,
 		str(floor_y))
 	_check("the floor block sits at floor level",
-		placer.block_at(3, 41, 3) == BlockTable.COBBLE)
-	_check("a foundation fills the dip below the floor",
-		placer.block_at(3, 40, 3) == BlockTable.COBBLE)
+		placer.block_at(4, 41, 4) == BlockTable.COBBLE)
+	_check("a foundation fills the dip below a footing column",
+		placer.block_at(4, 40, 4) == BlockTable.COBBLE)
+	_check("an eave overhang has no foundation under it",
+		placer.block_at(3, 40, 3) == Structure.LEAVE)
 	_check("no foundation above the floor, the wall is the template",
-		placer.block_at(4, 42, 3) == BlockTable.COBBLE)
+		placer.block_at(5, 42, 4) == BlockTable.COBBLE)
 	_check("outside the footprint the placer leaves the terrain alone",
-		placer.block_at(2, 40, 3) == Structure.LEAVE and placer.block_at(10, 40, 3) == Structure.LEAVE)
+		placer.block_at(2, 40, 3) == Structure.LEAVE and placer.block_at(12, 40, 3) == Structure.LEAVE)
 	_check("under a high column the terrain shows through", placer.block_at(6, 40, 3) == Structure.LEAVE)
 	_check("the doorway is cleared air",
-		placer.block_at(6, 42, 3) == BlockTable.AIR)
+		placer.block_at(7, 42, 4) == BlockTable.AIR)
 	_check("the interior is cleared air", placer.block_at(5, 42, 5) == BlockTable.AIR)
 	_check("the roof is planks at the top of the house",
 		placer.block_at(6, 46, 5) == BlockTable.PLANKS)
@@ -80,7 +82,7 @@ func _run() -> void:
 		and placer.block_at(12, 40, 3) == Structure.LEAVE
 		and placer.block_at(12, 42, 3) == Structure.LEAVE)
 	_check("the structure wins over a path cell",
-		placer.block_at(3, 41, 3) == BlockTable.COBBLE)
+		placer.block_at(4, 41, 4) == BlockTable.COBBLE)
 
 	# A stamped chunk matches the block lookup everywhere.
 	var chunk := _flat_chunk(Vector2i(0, 0), terrain)
@@ -111,8 +113,8 @@ func _run() -> void:
 	_check("a placement touching the cell edge is refused",
 		not placer.fits_in_cell(Vector2i.ZERO, 0, 1, house))
 	_check("a placement crossing the far edge is refused",
-		not placer.fits_in_cell(Vector2i.ZERO, 18, 1, house))
-	_check("the far corner with a margin fits", placer.fits_in_cell(Vector2i.ZERO, 16, 18, house))
+		not placer.fits_in_cell(Vector2i.ZERO, 17, 1, house))
+	_check("the far corner with a margin fits", placer.fits_in_cell(Vector2i.ZERO, 14, 16, house))
 
 	_finish()
 

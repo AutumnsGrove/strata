@@ -79,23 +79,43 @@ func _run() -> void:
 
 	# Village buildings: cobble floors, plank walls and roofs, wood corners, and a water well.
 	var house := StructureTable.template(StructureTable.HOUSE_SMALL)
-	_check("a house floor is cobble", house.block_at(Vector3i(0, 0, 0)) == BlockTable.COBBLE)
-	_check("a house has wood corners", house.block_at(Vector3i(0, 1, 0)) == BlockTable.WOOD)
-	_check("a house has a doorway", house.block_at(Vector3i(3, 1, 0)) == BlockTable.AIR
-		and house.block_at(Vector3i(3, 2, 0)) == BlockTable.AIR)
+	_check("a house floor is cobble", house.block_at(Vector3i(1, 0, 1)) == BlockTable.COBBLE)
+	_check("a house has wood corners", house.block_at(Vector3i(1, 1, 1)) == BlockTable.WOOD)
+	_check("a house has a doorway two blocks tall",
+		house.block_at(Vector3i(4, 1, 1)) == BlockTable.AIR
+		and house.block_at(Vector3i(4, 2, 1)) == BlockTable.AIR)
+	_check("a house has tall windows in its plank walls",
+		house.block_at(Vector3i(2, 2, 1)) == BlockTable.AIR
+		and house.block_at(Vector3i(2, 3, 1)) == BlockTable.AIR)
 	_check("a house has plank walls and roof",
 		_has_block(house, BlockTable.PLANKS)
-		and house.block_at(Vector3i(3, 4, 2)) == BlockTable.PLANKS)
-	_check("a house's interior is open air", house.block_at(Vector3i(2, 1, 2)) == BlockTable.AIR)
+		and house.block_at(Vector3i(4, 4, 3)) == BlockTable.PLANKS)
+	_check("a house's roof overhangs its walls with no footing",
+		house.block_at(Vector3i(0, 4, 0)) == BlockTable.PLANKS
+		and house.block_at(Vector3i(0, 0, 0)) == Structure.LEAVE
+		and not house.has_footing(0, 0) and house.has_footing(1, 1))
+	_check("a house's roof is a stepped gable with a wood ridge",
+		house.block_at(Vector3i(2, 4, 0)) == BlockTable.PLANKS
+		and house.block_at(Vector3i(1, 5, 0)) == Structure.LEAVE
+		and house.block_at(Vector3i(4, 5, 0)) == BlockTable.PLANKS
+		and house.block_at(Vector3i(4, 6, 0)) == BlockTable.WOOD)
+	_check("a house has a cobble chimney rising past the roof",
+		house.block_at(Vector3i(6, 1, 5)) == BlockTable.COBBLE
+		and house.block_at(Vector3i(6, 7, 5)) == BlockTable.COBBLE
+		and house.size.y == 8)
+	_check("a house's interior is open air", house.block_at(Vector3i(4, 1, 3)) == BlockTable.AIR)
 	var long_house := StructureTable.template(StructureTable.HOUSE_LONG)
 	_check("the long house is wider than the small house",
 		long_house.size.x > house.size.x and long_house.size.z == house.size.z)
 	_check("the long house is grounded and has a doorway",
-		long_house.is_grounded() and long_house.block_at(Vector3i(5, 1, 0)) == BlockTable.AIR)
+		long_house.is_grounded() and long_house.block_at(Vector3i(6, 1, 1)) == BlockTable.AIR
+		and long_house.block_at(Vector3i(6, 2, 1)) == BlockTable.AIR)
 	var well := StructureTable.template(StructureTable.WELL)
 	_check("the well holds a water source in a cobble rim",
 		well.block_at(Vector3i(1, 1, 1)) == BlockTable.WATER
 		and well.block_at(Vector3i(0, 1, 1)) == BlockTable.COBBLE)
+	_check("the well is open to the sky so its water shows",
+		well.size.y == 2 and well.block_at(Vector3i(1, 2, 1)) == Structure.LEAVE)
 
 	_finish()
 

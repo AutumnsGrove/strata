@@ -87,6 +87,14 @@ func _run() -> void:
 		"b.b",
 	]])
 	_check("a template without a floor is not grounded", not floating.is_grounded())
+	var eave := Structure.from_layers("eave", legend, [
+		["b  "],
+		["   "],
+		["bbb"],
+	])
+	_check("a roof eave overhanging untouched ground is grounded", eave.is_grounded())
+	_check("an eave column has no footing", eave.has_footing(0, 0)
+		and not eave.has_footing(1, 0) and not eave.has_footing(2, 0))
 
 	_finish()
 
