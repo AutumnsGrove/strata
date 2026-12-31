@@ -998,3 +998,23 @@ Technical calls made while building D107, recorded for the next slice:
   unlit portal frame, all kept inside its own cell so chunk seams always match. It is not a
   general structure/template system yet; Autumn's note that "we could develop villages later"
   is a future rung idea that can grow from this placement rule.
+
+## D109 — The app icon is drawn from the game's own tiles
+
+`tools/make_icon.py` projects the text-grid block tiles onto isometric voxels, so the icon uses the
+game's pixels and palette and needs nothing installed. `design/icon/` holds three full-bleed masters
+in the house style (flat fills, opaque background): **island** (layers, tree, pond, lit portal),
+**strata** (a sliced chunk) and **portal** (the dark doorway). `design/.gdignore` keeps them out of
+Godot's import.
+
+- **The island is wired in as the provisional pick**, awaiting Autumn's verdict; changing `CHOSEN`
+  in the script and running `make icon` swaps it.
+- **The Dock art is rounded and inset** (`icon/strata.png`, `icon/strata.icns`) while the masters
+  stay square, because macOS does not mask an icon set this way.
+- **The icon applies to the running game only.** The editor keeps Godot's icon, and the Dock name
+  stays "Godot" until there is an exported app, which D3 does not ask for.
+
+## D110 — The icon is the sliced chunk, with no portal
+
+Autumn picked **strata** over the provisional island of D109: "i like the secnd one WITHOUT the
+portal. it doesnt need to be a focused thing on it". The portal is not part of the icon.
