@@ -17,6 +17,11 @@ const BODY_HALF_WIDTH := 0.3
 const BODY_HEIGHT := 1.8
 ## Chunks loaded synchronously around an arrival point before streaming takes over.
 const ARRIVAL_PRIME_RADIUS := 1
+## S8/D112 underwater look: cool blue-green fog, tinted ambient and a screen tint while the camera
+## sits below a water surface.
+const UNDERWATER_FOG_COLOR := Color(0.06, 0.27, 0.34)
+const UNDERWATER_FOG_DENSITY := 0.12
+const UNDERWATER_AMBIENT := Color(0.32, 0.52, 0.58)
 
 ## Injected so a test can write somewhere harmless instead of the real user://settings and worlds.
 @export var settings_path: String = WindowSettings.DEFAULT_PATH
@@ -36,6 +41,8 @@ var autosave_elapsed := 0.0
 ## True once the player has been clear of any portal block, so stepping through fires once and
 ## the arrival never bounces straight back (D107).
 var portal_armed := true
+## True while the camera is inside a water block in the active dimension (D112).
+var underwater := false
 
 
 func _ready() -> void:
@@ -81,11 +88,13 @@ func start_world(chosen: Dictionary) -> void:
 		push_warning("strata: %s" % str(loaded.get("error", "saved edits could not be loaded")))
 	world.block_changed.connect(_on_block_changed)
 	var player := get_node_or_null("Player") as Player
+	underwater = false
 	if player != null:
 		player.position = spawn_position()
 		player.velocity = Vector3.ZERO
 		player.yaw = SPAWN_YAW
 		player.look(Vector2.ZERO)
+		player.water_probe = _water_block_at
 		world.prime(player.position, PRIME_RADIUS)
 	else:
 		world.prime(Vector3.ZERO, PRIME_RADIUS)
@@ -148,9 +157,18 @@ func _close_world() -> void:
 	if hud != null:
 		hud.queue_free()
 		hud = null
+	var player := get_node_or_null("Player") as Player
+	if player != null:
+		player.water_probe = Callable()
+		player.swimming = false
+		player.wading = false
 	if world != null:
 		world.queue_free()
 		world = null
+	underwater = false
+	var tint := get_node_or_null("Underwater/Tint") as ColorRect
+	if tint != null:
+		tint.visible = false
 	meta = {}
 	dirty = false
 	autosave_elapsed = 0.0
@@ -168,6 +186,7 @@ func _process(delta: float) -> void:
 	if player != null:
 		world.update_around(player.global_position)
 		_check_portal(player)
+		_update_underwater()
 	if dirty:
 		autosave_elapsed += delta
 		if autosave_elapsed >= AUTOSAVE_SECONDS:
@@ -209,6 +228,7 @@ func teleport(player: Node3D) -> bool:
 	world.resume_water()
 	dirty = true
 	portal_armed = false
+	underwater = _camera_underwater()
 	apply_dimension()
 	return true
 
@@ -261,6 +281,51 @@ func apply_dimension() -> void:
 		glow.light_color = record["glow_color"]
 	if hud != null:
 		hud.set_dimension(DimensionTable.name_of(world.dimension_id))
+	_apply_underwater_look()
+
+
+## The active dimension's block at world x, y, z, for the player's water probe (D112).
+func _water_block_at(x: int, y: int, z: int) -> int:
+	if world == null or world.data == null:
+		return BlockTable.AIR
+	return world.data.get_block(x, y, z)
+
+
+## Whether the active camera sits inside a water block of the active dimension.
+func _camera_underwater() -> bool:
+	if world == null or world.data == null:
+		return false
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return false
+	var at := camera.global_position
+	return BlockTable.is_water(world.data.get_block(floori(at.x), floori(at.y), floori(at.z)))
+
+
+## Re-check the underwater state and re-apply the atmosphere when it flips.
+func _update_underwater() -> void:
+	var under := _camera_underwater()
+	if under == underwater:
+		return
+	underwater = under
+	apply_dimension()
+
+
+## Overlay the underwater look on top of the active dimension's atmosphere (or leave it alone
+## when dry): fog replaces the sky and far view, the ambient light cools, and the screen tints.
+func _apply_underwater_look() -> void:
+	if underwater:
+		var env_node := get_node_or_null("Environment") as WorldEnvironment
+		if env_node != null and env_node.environment != null:
+			var environment := env_node.environment
+			environment.fog_enabled = true
+			environment.fog_light_color = UNDERWATER_FOG_COLOR
+			environment.fog_density = UNDERWATER_FOG_DENSITY
+			environment.fog_sky_affect = 1.0
+			environment.ambient_light_color = UNDERWATER_AMBIENT
+	var tint := get_node_or_null("Underwater/Tint") as ColorRect
+	if tint != null:
+		tint.visible = underwater
 
 
 func _notification(what: int) -> void:
