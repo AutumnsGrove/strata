@@ -68,47 +68,50 @@ func _run() -> void:
 	await _settle()
 	await _capture("s8-tiles.png")
 
-	# 2. A village: houses around the path lane, with its well at the far end.
+	# 2. A village: houses around the crossroads lanes, with its open well in the plaza.
 	var gen := world.data.gen as WorldGen
 	var village := _find_village(gen, Vector2i(0, 0))
 	if not village.is_empty():
 		var placements: Array[Dictionary] = village["placements"]
 		var lane: Array[Vector2i] = village["lane"]
-		var lane_start: Vector2i = lane[0]
-		var lane_end: Vector2i = lane[lane.size() - 1]
-		var along_x := lane_start.x == lane_end.x
-		var lane_floor := _max_height(world, mini(lane_start.x, lane_end.x),
-			maxi(lane_start.x, lane_end.x), mini(lane_start.y, lane_end.y),
-			maxi(lane_start.y, lane_end.y))
+		var lane_info := _main_lane(lane)
+		var along_x: bool = lane_info["along_x"]
+		var lane_floor := _max_height(world, mini(lane_info["min_x"], lane_info["max_x"]),
+			maxi(lane_info["min_x"], lane_info["max_x"]), mini(lane_info["min_z"], lane_info["max_z"]),
+			maxi(lane_info["min_z"], lane_info["max_z"]))
 		var house_a := _first_house(placements)
 		var well := _first_of(placements, StructureTable.WELL)
-		print("capture: village at %s lane %s..%s houses=%d" % [str(village["cell"]),
-			str(lane_start), str(lane_end), placements.size()])
-		# Lane-level shot looking down the path between the houses.
+		print("capture: village at %s lane %s along_x=%s placements=%d"
+			% [str(village["cell"]), str(lane_info), str(along_x), placements.size()])
+		var start_x := float(lane_info["min_x"])
+		var end_x := float(lane_info["max_x"])
+		var start_z := float(lane_info["min_z"])
+		var end_z := float(lane_info["max_z"])
+		# Eye-level shot looking down the main lane through the crossroads.
 		if along_x:
-			_teleport(player, world, Vector3(float(lane_start.x) - 3.0, float(lane_floor) + 1.0,
-				float(lane_start.y) + 0.5),
-				Vector3(float(lane_end.x) + 4.0, float(lane_floor) + 2.5, float(lane_end.y) + 0.5))
+			var lane_mid_z := float(lane_info["row"]) + 1.0
+			_teleport(player, world, Vector3(start_x - 9.0, float(lane_floor) + 2.0, lane_mid_z),
+				Vector3(end_x + 2.0, float(lane_floor) + 1.5, lane_mid_z))
 		else:
-			_teleport(player, world, Vector3(float(lane_start.x) + 0.5, float(lane_floor) + 1.0,
-				float(lane_start.y) - 3.0),
-				Vector3(float(lane_end.x) + 0.5, float(lane_floor) + 2.5, float(lane_end.y) + 4.0))
+			var lane_mid_x := float(lane_info["col"]) + 1.0
+			_teleport(player, world, Vector3(lane_mid_x, float(lane_floor) + 2.0, start_z - 9.0),
+				Vector3(lane_mid_x, float(lane_floor) + 1.5, end_z + 2.0))
 		await _settle()
 		await _capture("s8-village-lane.png")
 
-		# Elevated overview of the whole village: houses, path and well.
-		var mid_x := float(lane_start.x + lane_end.x) * 0.5
-		var mid_z := float(lane_start.y + lane_end.y) * 0.5
+		# Elevated overview of the whole crossroads village: lanes, plaza, well and houses.
+		var mid_x := (start_x + end_x) * 0.5
+		var mid_z := (start_z + end_z) * 0.5
 		if along_x:
-			_teleport(player, world, Vector3(mid_x, float(lane_floor) + 19.0, mid_z - 11.0),
-				Vector3(mid_x, float(lane_floor) + 1.0, mid_z + 1.0))
+			_teleport(player, world, Vector3(mid_x, float(lane_floor) + 24.0, mid_z - 19.0),
+				Vector3(mid_x, float(lane_floor) + 1.0, mid_z))
 		else:
-			_teleport(player, world, Vector3(mid_x - 11.0, float(lane_floor) + 19.0, mid_z),
-				Vector3(mid_x + 1.0, float(lane_floor) + 1.0, mid_z))
+			_teleport(player, world, Vector3(mid_x - 19.0, float(lane_floor) + 24.0, mid_z),
+				Vector3(mid_x, float(lane_floor) + 1.0, mid_z))
 		await _settle()
 		await _capture("s8-village-overview.png")
 
-		# A house front from the lane: cobble base, plank walls, stepped plank roof.
+		# A house front from across the lane: gable roof, eaves, windows, doorway, chimney.
 		if not house_a.is_empty():
 			var house: Structure = house_a["structure"]
 			var hx0: int = house_a["x0"]
@@ -116,31 +119,43 @@ func _run() -> void:
 			var hy: int = house_a["floor_y"]
 			var cx := float(hx0) + float(house.size.x) * 0.5
 			var cz := float(hz0) + float(house.size.z) * 0.5
-			var lane_x := float(lane_start.x)
-			var lane_zf := float(lane_start.y)
 			if along_x:
-				var cam_z := lane_zf - 5.5 if cz > lane_zf else lane_zf + 6.5
-				var cam_y := float(gen.height_at(int(cx), int(cam_z))) + 1.0
-				_teleport(player, world, Vector3(cx, cam_y, cam_z),
-					Vector3(cx, float(hy) + 1.8, cz))
+				var lane_z := float(lane_info["row"]) + 1.0
+				var cam_x := cx - 5.0 if cx > mid_x else cx + 5.0
+				_teleport(player, world, Vector3(cam_x, float(hy) + 8.5, lane_z),
+					Vector3(cx, float(hy) + 2.5, cz))
 			else:
-				var cam_x := lane_x - 5.5 if cx > lane_x else lane_x + 6.5
-				var cam_y2 := float(gen.height_at(int(cam_x), int(cz))) + 1.0
-				_teleport(player, world, Vector3(cam_x, cam_y2, cz),
-					Vector3(cx, float(hy) + 1.8, cz))
+				var lane_x := float(lane_info["col"]) + 1.0
+				var cam_z := cz - 5.0 if cz > mid_z else cz + 5.0
+				_teleport(player, world, Vector3(lane_x, float(hy) + 8.5, cam_z),
+					Vector3(cx, float(hy) + 2.5, cz))
 			await _settle()
 			await _capture("s8-house.png")
 
-		# The well at the end of the lane.
+		# The open well in its little path plaza.
 		if not well.is_empty():
 			var well_structure: Structure = well["structure"]
 			var wx := float(well["x0"]) + float(well_structure.size.x) * 0.5
 			var wz := float(well["z0"]) + float(well_structure.size.z) * 0.5
 			var wy: int = well["floor_y"]
-			_teleport(player, world, Vector3(wx + 5.0, float(wy) + 1.3, wz - 5.0),
-				Vector3(wx, float(wy) + 1.6, wz))
+			_teleport(player, world, Vector3(wx + 3.5, float(wy) + 3.5, wz - 3.5),
+				Vector3(wx, float(wy) + 1.0, wz))
 			await _settle()
 			await _capture("s8-well.png")
+
+	# 2b. Below the water line: the teal fog and tint, and looking up at the surface.
+	var deep := _deep_water(world)
+	if not deep.is_empty():
+		var dx: int = deep["x"]
+		var dz: int = deep["z"]
+		var sea := WorldGen.SEA_LEVEL
+		_fly_to(player, Vector3(float(dx) + 0.5, float(sea) - 1.5, float(dz) + 0.5))
+		_aim_at(player, Vector3(float(dx) + 6.5, float(sea) - 2.0, float(dz) + 0.5))
+		world.update_around(player.global_position)
+		world.flush()
+		await _settle()
+		await _capture("s8-underwater.png")
+		_fly_to(player, Vector3(0.5, float(gen.height_at(0, 0) + 1) + 0.5, 0.5))
 
 	# 3. A portal back near spawn, step through, and see the converted ruins of The Dark.
 	var portal_ground := _max_height(world, -1, 2, -4, -1)
@@ -315,6 +330,55 @@ func _frame_centre(world: World, placement: Dictionary) -> Vector3:
 					float(origin.y) + float(height - 1) * 0.5,
 					float(origin.z) + float(width - 1) * 0.5)
 	return Vector3.ZERO
+
+
+## The long main lane of a village: its bounding range, direction and the z row (x lane) or x
+## column (z lane) that carries the most path cells.
+func _main_lane(lane: Array[Vector2i]) -> Dictionary:
+	var min_x: int = lane[0].x
+	var max_x: int = lane[0].x
+	var min_z: int = lane[0].y
+	var max_z: int = lane[0].y
+	var rows := {}
+	var cols := {}
+	for point in lane:
+		min_x = mini(min_x, point.x)
+		max_x = maxi(max_x, point.x)
+		min_z = mini(min_z, point.y)
+		max_z = maxi(max_z, point.y)
+		rows[point.y] = int(rows.get(point.y, 0)) + 1
+		cols[point.x] = int(cols.get(point.x, 0)) + 1
+	var along_x := max_x - min_x > max_z - min_z
+	var best_row := min_z
+	var best_count := -1
+	for key in rows:
+		if int(rows[key]) > best_count:
+			best_count = int(rows[key])
+			best_row = int(key)
+	var best_col := min_x
+	best_count = -1
+	for key in cols:
+		if int(cols[key]) > best_count:
+			best_count = int(cols[key])
+			best_col = int(key)
+	return {"min_x": min_x, "max_x": max_x, "min_z": min_z, "max_z": max_z,
+		"along_x": along_x, "row": best_row, "col": best_col}
+
+
+## The deepest lake column near the origin for the underwater shots.
+func _deep_water(world: World) -> Dictionary:
+	var best := {}
+	var sea := WorldGen.SEA_LEVEL
+	for z in range(-100, 101, 2):
+		for x in range(-100, 101, 2):
+			var ground: int = world.data.gen.height_at(x, z)
+			if ground > sea - 4:
+				continue
+			if not BlockTable.is_water(world.data.gen.block_at(x, sea, z)):
+				continue
+			if best.is_empty() or ground < int(best["ground"]):
+				best = {"x": x, "z": z, "ground": ground}
+	return best
 
 
 ## The nearest ruin placement of a template kind around a cell.

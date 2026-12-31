@@ -130,3 +130,30 @@ the portal and arrives in the dark dimension at the same x/z, then flies to a ru
 **Verdict (2026-12-30, D108):** "theres like a structure and everything! wow! ok so lets confirm
 all of these are good shots. its very dark and moody in the dark dimension. big fan of this."
 Accepted as-is; she also flagged the idea of developing villages on a structure system later.
+
+## S8 — Structures and villages
+
+**2026-12-31, 1280×720, Godot 4.7.2 Metal Forward+ on Apple M2.**
+
+Command: `godot --path . --script res://tools/capture.gd` (windowed, bounded, own throwaway worlds
+folder, view distance 4 for the capture; warm-up 60 frames in 1.0 s at ~59 fps). The capture creates
+a "Village Walk" world (seed 7): a board of the two new village tiles near spawn, the nearest
+crossroads village (cell 0, 1) photographed down the path lane, from the air, at one of its houses
+and at the open well; then the camera dips below the lake surface for the underwater look; then a
+portal near spawn is ignited and stepped through to The Dark to show the template-built ruins.
+Also checked: `make check` green (35 tests), `make validate` valid and clean.
+
+| Shot | What it shows |
+|---|---|
+| `s8-tiles.png` | The two new village tiles on a board in daylight: planks (staggered warm boards) and path (packed tan dirt) beside cobble and wood for context. |
+| `s8-village-lane.png` | Eye level down the 2-wide path lane toward a crossroads village: cobble-based houses with plank walls, wood corner posts, tall window openings and plank gable roofs with one-block eaves and cobble chimneys, the lane running under the eaves. |
+| `s8-village-overview.png` | From the air above the crossroads: the two 2-wide path lanes crossing in a plus, the 5×5 path plaza with its open cobble well, four-quadrant houses with stepped gable roofs and chimneys, coast and trees around. |
+| `s8-house.png` | A house from above: the stepped plank gable roof with its wood ridge cap and the cobble chimney standing above it, eaves overhanging the walls. |
+| `s8-well.png` | The open village well: a 3×3 cobble basin with a visible water source in the middle, standing in its path plaza off the cross lane. |
+| `s8-underwater.png` | The camera below the lake surface: the whole view fogs to blue-green with the screen tint, the lakebed and slopes fading into teal, no blue sky. |
+| `s8-dark-arrival.png` | Stepping through a built portal into The Dark at the same x/z: the arrival frame and the dark ruined plain as before. |
+| `s8-dark-ruins.png` | A template-built portal ruin of the dark plain from outside: dark brick and metal walls with broken tops and pillars, the unlit 4×5 frame standing inside. |
+| `s8-dark-room.png` | Inside that ruin, facing the unlit portal frame close up in the dim cold glow. |
+| `s8-dark-machine.png` | Inside a machine ruin: the stacked machine's amber lights against the dark casing, broken walls around. |
+
+**Verdict:** pending Autumn's look at the captures and swim windowed.
