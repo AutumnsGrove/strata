@@ -26,6 +26,7 @@ const LEAF_REACH := 2
 
 var _hills := FastNoiseLite.new()
 var _detail := FastNoiseLite.new()
+var _structures: StructurePlacer
 
 
 func _init(world_seed: int = 0) -> void:
@@ -36,6 +37,7 @@ func _init(world_seed: int = 0) -> void:
 	_detail.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	_detail.frequency = DETAIL_FREQUENCY
 	_detail.seed = world_seed + 7919
+	_structures = VillagePlacer.new(self, world_seed)
 
 
 ## World y of the top terrain block (before water) at world x, z.
@@ -87,6 +89,8 @@ func tree_in_cell(cell: Vector2i) -> Dictionary:
 	var surface := height_at(x, z)
 	if surface <= SHORE_HEIGHT:
 		return {}
+	if _structures.footprint_occupied(x, z):
+		return {}
 	var trunk := TRUNK_MIN + hash_int(seed, x, z, 4) % (TRUNK_MAX - TRUNK_MIN + 1)
 	return {"x": x, "z": z, "base": surface + 1, "top": surface + trunk}
 
@@ -129,8 +133,22 @@ func tree_block_at(x: int, y: int, z: int) -> int:
 	return BlockTable.AIR
 
 
-## The block at any world position: terrain first, then a tree's wood or leaves where there is one.
+## The village placements in a cell, each `{structure, x0, z0, floor_y, foundation}`.
+func placements_in_cell(cell: Vector2i) -> Array[Dictionary]:
+	return _structures.placements(cell)
+
+
+## The village path cells in a cell.
+func path_cells_in_cell(cell: Vector2i) -> Array[Vector2i]:
+	return _structures.path_cells(cell)
+
+
+## The block at any world position: a village structure or path first, then the terrain, then a
+## tree's wood or leaves where there is one.
 func block_at(x: int, y: int, z: int) -> int:
+	var built := _structures.block_at(x, y, z)
+	if built != Structure.LEAVE:
+		return built
 	var terrain := terrain_block_at(x, y, z)
 	if terrain != BlockTable.AIR and terrain != BlockTable.WATER:
 		return terrain
@@ -194,6 +212,7 @@ func generate_chunk(chunk_position: Vector2i) -> Chunk:
 			if tree.is_empty():
 				continue
 			_stamp_tree(chunk, origin_x, origin_z, tree)
+	_structures.stamp_chunk(chunk, chunk_position)
 	return chunk
 
 
@@ -251,13 +270,9 @@ func _set_generated(chunk: Chunk, x: int, y: int, z: int, id: int, force: bool) 
 
 ## A stable unsigned hash of the seed and two coordinates plus a salt.
 static func hash_int(world_seed: int, x: int, z: int, salt: int) -> int:
-	var h := (world_seed & 0x7fffffff) + 0x9e3779b9
-	h = ((h ^ (x * 73856093)) * 19349663) & 0x7fffffff
-	h = ((h ^ (z * 83492791)) * 2971215073) & 0x7fffffff
-	h = ((h ^ (salt * 49979687)) * 16777619) & 0x7fffffff
-	return h
+	return TerrainGen.hash_int(world_seed, x, z, salt)
 
 
 ## The same hash scaled into 0..1.
 static func hash01(world_seed: int, x: int, z: int, salt: int) -> float:
-	return float(hash_int(world_seed, x, z, salt) % 1000003) / 1000003.0
+	return TerrainGen.hash01(world_seed, x, z, salt)
