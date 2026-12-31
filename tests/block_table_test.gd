@@ -22,7 +22,8 @@ func _run() -> void:
 
 	for id in [BlockTable.GRASS, BlockTable.DIRT, BlockTable.STONE, BlockTable.COBBLE,
 			BlockTable.SAND, BlockTable.WOOD, BlockTable.LEAVES, BlockTable.WATER,
-			BlockTable.DARK_BRICK, BlockTable.DARK_METAL, BlockTable.PORTAL, BlockTable.MACHINE]:
+			BlockTable.DARK_BRICK, BlockTable.DARK_METAL, BlockTable.PORTAL, BlockTable.MACHINE,
+			BlockTable.PLANKS, BlockTable.PATH]:
 		_check("%s has a name" % BlockTable.name_of(id), BlockTable.name_of(id) != "")
 		for face in BlockTable.FACE_COUNT:
 			var tile := BlockTable.tile_for(id, face)
@@ -100,8 +101,21 @@ func _run() -> void:
 		and not BlockTable.is_frame_block(BlockTable.MACHINE)
 		and not BlockTable.is_frame_block(BlockTable.STONE))
 
+	# S8's village blocks (D111).
+	_check("planks and path are opaque and solid",
+		BlockTable.is_opaque(BlockTable.PLANKS) and BlockTable.is_solid(BlockTable.PLANKS)
+		and BlockTable.is_opaque(BlockTable.PATH) and BlockTable.is_solid(BlockTable.PATH))
+	_check("planks and path are placeable",
+		BlockTable.is_placeable(BlockTable.PLANKS) and BlockTable.is_placeable(BlockTable.PATH))
+	_check("planks have their own tile",
+		BlockTable.tile_for(BlockTable.PLANKS, BlockTable.TOP) == "planks"
+		and BlockTable.tile_for(BlockTable.PLANKS, BlockTable.SIDE) == "planks")
+	_check("path has its own tile",
+		BlockTable.tile_for(BlockTable.PATH, BlockTable.TOP) == "path"
+		and BlockTable.tile_for(BlockTable.PATH, BlockTable.SIDE) == "path")
+
 	var all_tiles := BlockTable.tiles()
-	_check("the tile list names the fourteen block tiles", all_tiles.size() == 14,
+	_check("the tile list names the sixteen block tiles", all_tiles.size() == 16,
 		"got %d" % all_tiles.size())
 	var sorted_unique := true
 	for index in all_tiles.size():

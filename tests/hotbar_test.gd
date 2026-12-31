@@ -52,20 +52,20 @@ func _run() -> void:
 	_check("a refused assignment leaves the slot alone", hotbar.selected_block() == BlockTable.COBBLE)
 
 	var all := Hotbar.palette("")
-	_check("the palette lists the eleven placeable blocks", all.size() == 11, "got %d" % all.size())
+	_check("the palette lists the thirteen placeable blocks", all.size() == 13, "got %d" % all.size())
 	var names: Array[String] = []
 	for id in all:
 		names.append(BlockTable.name_of(id))
 	_check("the palette is in name order",
 		names == ["cobble", "dark brick", "dark metal", "dirt", "grass", "leaves", "machine",
-			"sand", "stone", "water", "wood"], str(names))
+			"path", "planks", "sand", "stone", "water", "wood"], str(names))
 	_check("searching 'sto' finds stone",
 		Hotbar.palette("sto").size() == 1 and Hotbar.palette("sto")[0] == BlockTable.STONE)
 	_check("searching is case-insensitive", Hotbar.palette("ST") == Hotbar.palette("st"))
 	_check("searching 'a' finds the blocks with an a",
 		Hotbar.palette("a").size() >= 4, str(Hotbar.palette("a")))
 	_check("searching nonsense finds nothing", Hotbar.palette("zzz").is_empty())
-	_check("a blank search lists everything", Hotbar.palette("   ").size() == 11)
+	_check("a blank search lists everything", Hotbar.palette("   ").size() == 13)
 	_check("the portal block is kept out of the palette",
 		not Hotbar.palette("").has(BlockTable.PORTAL))
 	_check("the dark dimension blocks are in the palette",
