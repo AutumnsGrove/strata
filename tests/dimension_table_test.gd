@@ -31,10 +31,15 @@ func _run() -> void:
 	_check("both records carry the atmosphere fields",
 		overworld.has("generator") and overworld.has("natural_light") and overworld.has("sky_top_color")
 		and overworld.has("ambient_color") and overworld.has("ambient_energy")
-		and overworld.has("fog_enabled") and overworld.has("glow_energy")
+		and overworld.has("fog_enabled") and overworld.has("fog_sky_affect")
+		and overworld.has("glow_energy")
 		and dark.has("generator") and dark.has("natural_light") and dark.has("sky_top_color")
 		and dark.has("ambient_color") and dark.has("ambient_energy")
-		and dark.has("fog_enabled") and dark.has("glow_energy"))
+		and dark.has("fog_enabled") and dark.has("fog_sky_affect")
+		and dark.has("glow_energy"))
+	_check("the dark dimension fogs its sky while the overworld leaves it alone",
+		is_equal_approx(float(dark["fog_sky_affect"]), 1.0)
+		and is_zero_approx(float(overworld["fog_sky_affect"])))
 	_check("the overworld uses the hills generator with no seed salt",
 		overworld["generator"] == "hills" and int(overworld["seed_salt"]) == 0)
 	_check("the overworld has natural light",

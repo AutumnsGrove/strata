@@ -24,6 +24,9 @@ const DARK_BRICK := 16
 const DARK_METAL := 17
 const PORTAL := 18
 const MACHINE := 19
+## S8's village blocks (D111): planks for house walls and roofs, path for village lanes.
+const PLANKS := 20
+const PATH := 21
 
 const TOP := 0
 const SIDE := 1
@@ -59,6 +62,10 @@ const _RECORDS := {
 	PORTAL: {"name": "portal", "top": "portal", "side": "portal", "bottom": "portal",
 		"opaque": false, "solid": false},
 	MACHINE: {"name": "machine", "top": "machine", "side": "machine", "bottom": "machine",
+		"opaque": true, "solid": true},
+	PLANKS: {"name": "planks", "top": "planks", "side": "planks", "bottom": "planks",
+		"opaque": true, "solid": true},
+	PATH: {"name": "path", "top": "path", "side": "path", "bottom": "path",
 		"opaque": true, "solid": true},
 }
 

@@ -13,6 +13,14 @@ extends CharacterBody3D
 @export var mouse_sensitivity: float = 0.0025
 @export var pitch_limit: float = 1.55
 @export var third_person_distance: float = 4.0
+## S8/D112 water feel: a swimming player moves slower than walking, rises with jump, dives with
+## descend and only sinks gently with no input; shallow water slows walking without swimming.
+@export var swim_speed: float = 3.2
+@export var swim_up_speed: float = 3.5
+@export var swim_down_speed: float = 3.5
+@export var sink_speed: float = 1.2
+@export var water_drag: float = 18.0
+@export var wade_speed_factor: float = 0.6
 
 @onready var body: PlayerBody = $Body
 @onready var camera_pivot: Node3D = $CameraPivot
@@ -23,6 +31,10 @@ var yaw: float = 0.0
 var pitch: float = 0.0
 var third_person: bool = false
 var flying: bool = false
+## Called with (x, y, z) to read the active dimension's block id; left invalid outside a world.
+var water_probe: Callable = Callable()
+var swimming: bool = false
+var wading: bool = false
 
 
 func _ready() -> void:
@@ -48,6 +60,10 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var direction := movement_direction(input)
+	var feet_water := _in_water(position + Vector3(0.0, 0.1, 0.0))
+	var body_water := _in_water(position + Vector3(0.0, 1.2, 0.0))
+	swimming = not flying and feet_water and (body_water or not is_on_floor())
+	wading = not flying and feet_water and not swimming
 	if flying:
 		var vertical := 0.0
 		if Input.is_action_pressed("jump"):
@@ -56,13 +72,33 @@ func _physics_process(delta: float) -> void:
 			vertical -= 1.0
 		velocity = direction * fly_speed + Vector3.UP * vertical * fly_speed
 	else:
-		velocity.x = direction.x * walk_speed
-		velocity.z = direction.z * walk_speed
-		if not is_on_floor():
+		var speed := walk_speed
+		if swimming:
+			speed = swim_speed
+		elif wading:
+			speed = walk_speed * wade_speed_factor
+		velocity.x = direction.x * speed
+		velocity.z = direction.z * speed
+		if swimming:
+			var target := -sink_speed
+			if Input.is_action_pressed("jump"):
+				target = swim_up_speed
+			elif Input.is_action_pressed("descend"):
+				target = -swim_down_speed
+			velocity.y = move_toward(velocity.y, target, water_drag * delta)
+		elif not is_on_floor():
 			velocity.y -= gravity * delta
 		elif Input.is_action_pressed("jump"):
 			velocity.y = jump_velocity
 	move_and_slide()
+
+
+## Whether the water probe says the position is inside a water block.
+func _in_water(at: Vector3) -> bool:
+	if not water_probe.is_valid():
+		return false
+	var id: int = water_probe.call(floori(at.x), floori(at.y), floori(at.z))
+	return BlockTable.is_water(id)
 
 
 ## Turn the view by a mouse delta in pixels. Yaw wraps; pitch clamps inside pitch_limit.

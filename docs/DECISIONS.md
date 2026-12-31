@@ -1018,3 +1018,90 @@ Godot's import.
 
 Autumn picked **strata** over the provisional island of D109: "i like the secnd one WITHOUT the
 portal. it doesnt need to be a focused thing on it". The portal is not part of the icon.
+
+## D111 — S8 is structures and villages: a template system, ruins on it, villages in the overworld
+
+**2026-12-31.** With S7 merged, Autumn picked **structures and villages** over the survival pass as
+the next slice, and chose to **add new tiles** for villages rather than reuse existing blocks only.
+
+- **Ladder reorder:** structures and villages becomes S8; the survival pass moves to S9. The ladder
+  is hers to reorder (D5).
+- **Scope:** a `Structure` record (named, rotatable block template authored as text layers like the
+  textures) and a deterministic cell-grid placer; S7's dark-dimension ruins are converted to
+  templates on it, still carrying machines and rare unlit portal frames; and villages appear in the
+  overworld in the same slice.
+- **New village blocks:** two new 16×16 text-grid tiles — planks (id 20) for house walls and roofs,
+  and path (id 21) for village lanes — baked the usual way.
+- **Judgement calls made while scoping (flag if you disagree):**
+  - Templates are authored as bottom-to-top layers of text grids (`. ` air/clear, ` ` leave, a
+    legend char per block), so a structure diffs as plainly as a texture.
+  - Rotation is quarter turns; a placement computes its rotated footprint and stays one block
+    inside its own cell so chunk seams always match.
+  - A village is a small deterministic set of houses (and a path lane, and a well) inside one
+    larger cell, only on dry grass with each building's own footing levelled by its foundation.
+  - Trees never cut through a structure footprint.
+
+## D112 — S8 grows swimming and an underwater look; villages get another pass
+
+**2026-12-31.** Autumn walked the S8 village seed 7 windowed. Her verdict on the slice so far:
+the world "feels alright" and she found a village, but the village "feels mid", and the water has
+no feeling: "u cant... like... swim! and when youre IN THE WATER - its like you just sink to the
+bottom. and it looks like regular sky. theres no feeling or visual of being underwater".
+
+- **Swimming and underwater look land now in S8** rather than waiting for a separate slice: a
+  water state on the player (wading, buoyant swimming, rising with jump, sinking slowly, getting
+  out on land) and an underwater camera/environment treatment (blue-green tint and fog when the
+  camera is below the water surface), with the player reading the active dimension's water.
+- **Villages get another pass in the same slice**, both halves: the house templates redesigned
+  (less plain boxes, better roofs/openings/detail) and a denser layout than one straight lane
+  (more buildings, a cross-lane or little square, details like a well/lamps/gardens).
+- The S8 verdict is still open until the recaptured villages and water are shown.
+
+
+## D113 — S8 accepted: structures, villages, swimming and the underwater look
+
+**2026-12-31.** Autumn's verdict on the recaptured S8 look pass: "looks good looks good" —
+accepted across the redesigned village, the open well, the underwater look and the converted dark
+ruins, after she walked the first village pass and asked for both a village redesign and real water
+feel (D112).
+
+- **Structure templates (`Structure`, `StructureTable`, `StructurePlacer`):** named rotatable
+  block templates authored as bottom-to-top text layers like the textures (`.` explicit air, space
+  leave, legend chars for block ids); quarter-turn rotation; `has_footing`/`is_grounded` allow a
+  roof eave overhanging untouched ground with no foundation under it. `StructurePlacer` is the
+  deterministic cell-grid placer: placements stay one block inside their cell, floors sit at the
+  highest ground under the footprint, a foundation fills below footing columns, and chunk stamping
+  matches `block_at`. `RuinGen` and `WorldGen` both use it; hashes moved to `TerrainGen`.
+- **Dark ruins on templates:** three ruin templates (room, room with a stacked machine, room with
+  an unlit 4×5 portal frame) rolled per 24×24 cell and rotated, dark brick foundation, dark look
+  kept as approved in D108.
+- **Villages (`VillagePlacer`):** 96×96 cells at 0.45 chance; two 2-wide 46-block path lanes
+  crossing in a plus, a 5×5 path plaza with an open 3×3 cobble well (water source in the middle),
+  and 3–6 gabled houses in the four quadrants — one long or two small per quadrant, cobble bases,
+  plank walls with tall windows, wood corner posts, stepped plank gable roofs with wood ridge caps
+  and one-block eaves overhanging the lanes, and cobble chimneys. Only dry grass builds; each
+  footprint checks relief (5 for houses, 2 for the well); path only on dry grass and never under a
+  footing (eaves fine); no two buildings overlap; trees never root in a footprint.
+- **New blocks (D111):** planks (id 20) and path (id 21), 16×16 text-grid tiles with six new
+  palette chars; placeable from the palette.
+- **Water feel (D112):** `Player` reads a `water_probe` callable wired by `main` to the active
+  dimension. Shallow water (feet wet, chest dry) is wading at 0.6 walk speed; deeper water swims
+  at 3.2 speed: jump rises at 3.5, descend dives at 3.5, no input sinks gently at 1.2 with 18
+  drag, and leaving the water at the surface puts the player on land. Flying ignores water.
+- **Underwater look:** while the active camera sits in a water block, `main` applies fog
+  (0.06, 0.27, 0.34) at 0.12 density, fog-sky 1.0, ambient colour (0.32, 0.52, 0.58) and shows a
+  screen tint ColorRect (0.05, 0.35, 0.45, 0.28); surfacing re-runs `apply_dimension()` to restore
+  the dimension's own atmosphere (so it works in both dimensions).
+
+## D114 — S8 review fixes: swim speed and fog-sky ownership
+
+Two findings from pi-review on PR #8, both fixed with tests:
+
+- **Swimming now actually uses `swim_speed`.** The horizontal speed pick used `walk_speed` in
+  deep water (`wading` is false while swimming); it now chooses `swim_speed` when swimming, the
+  wade factor when wading, else `walk_speed`. `player_test` adds a horizontal-velocity assertion
+  in deep water.
+- **`fog_sky_affect` belongs to the dimension record.** Each dimension record now carries a
+  `fog_sky_affect` (overworld 0.0, The Dark 1.0), `apply_dimension()` always restores it, and
+  the underwater override still sets 1.0 while submerged. `underwater_test` checks the restore on
+  surfacing and `dimension_table_test` checks the records own the field.

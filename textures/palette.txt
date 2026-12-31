@@ -47,3 +47,11 @@ Z #35176b portal_deep
 E #46574d machine_body
 J #e08c2c machine_light
 K #8f531a machine_light_shade
+# S8: village blocks (D111).
+R #b8874e plank
+Q #9c6f3d plank_shade
+U #cfa169 plank_light
+X #7a5530 plank_gap
+O #b7a377 path
+Y #9c8a60 path_shade
+- #8a7852 path_dark

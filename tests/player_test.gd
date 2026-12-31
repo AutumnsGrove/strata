@@ -158,6 +158,104 @@ func _run() -> void:
 	walker.queue_free()
 	floor_body.queue_free()
 	await physics_frame
+
+	# Deep water: the player swims instead of free-falling, sinks slowly with no input, rises
+	# with jump, and leaves the water at the surface.
+	var deep := func(x: int, y: int, z: int) -> int:
+		if absi(x) <= 10 and absi(z) <= 10 and y < 0 and y > -30:
+			return BlockTable.WATER
+		return BlockTable.AIR
+	var swimmer := packed.instantiate() as Player
+	swimmer.position = Vector3(0.0, -5.0, 0.0)
+	swimmer.water_probe = deep
+	root.add_child(swimmer)
+	for frame in 4:
+		await physics_frame
+	_check("in deep water the player is swimming", swimmer.swimming and not swimmer.wading,
+		"swimming %s wading %s" % [str(swimmer.swimming), str(swimmer.wading)])
+	_check("swimming does not free-fall",
+		swimmer.velocity.y > -swimmer.sink_speed - 0.5,
+		"vy %f" % swimmer.velocity.y)
+	_check("swim speed is slower than walk speed", swimmer.swim_speed < swimmer.walk_speed)
+	Input.action_press("move_forward")
+	await physics_frame
+	var swim_horizontal := Vector2(swimmer.velocity.x, swimmer.velocity.z).length()
+	Input.action_release("move_forward")
+	_check("swimming moves horizontally at swim speed",
+		is_equal_approx(swim_horizontal, swimmer.swim_speed),
+		"horizontal %f" % swim_horizontal)
+	_check("with no input the swimmer sinks slowly",
+		swimmer.velocity.y <= 0.0 and swimmer.velocity.y < -0.1,
+		"vy %f" % swimmer.velocity.y)
+	var sink_start := swimmer.position.y
+	for frame in 20:
+		await physics_frame
+	_check("the swimmer drifts down gently",
+		swimmer.position.y < sink_start and swimmer.position.y > sink_start - 2.0,
+		"y %f" % swimmer.position.y)
+	Input.action_press("jump")
+	for frame in 30:
+		await physics_frame
+	_check("holding jump swims upward", swimmer.velocity.y > 0.0,
+		"vy %f" % swimmer.velocity.y)
+	_check("the swimmer rises", swimmer.position.y > sink_start + 0.5,
+		"y %f" % swimmer.position.y)
+	Input.action_release("jump")
+	for frame in 20:
+		await physics_frame
+	_check("releasing jump sinks slowly again",
+		swimmer.velocity.y <= 0.0 and swimmer.velocity.y > -2.0,
+		"vy %f" % swimmer.velocity.y)
+	swimmer.position = Vector3(0.0, -1.0, 0.0)
+	swimmer.velocity = Vector3.ZERO
+	Input.action_press("jump")
+	var surfaced := false
+	for frame in 120:
+		await physics_frame
+		if not swimmer.swimming and swimmer.position.y >= -0.1:
+			surfaced = true
+			break
+	Input.action_release("jump")
+	_check("swimming to the surface leaves the water", surfaced,
+		"y %f swimming %s" % [swimmer.position.y, str(swimmer.swimming)])
+	swimmer.queue_free()
+	await physics_frame
+
+	# Shallow water is wading, not swimming: the player still walks, slower, on the floor.
+	var shallow := func(x: int, y: int, z: int) -> int:
+		if absi(x) <= 10 and absi(z) <= 10 and y == 0:
+			return BlockTable.WATER
+		return BlockTable.AIR
+	var wade_floor := StaticBody3D.new()
+	var wade_shape := CollisionShape3D.new()
+	var wade_box := BoxShape3D.new()
+	wade_box.size = Vector3(30.0, 1.0, 30.0)
+	wade_shape.shape = wade_box
+	wade_floor.position = Vector3(0.0, -0.5, 0.0)
+	wade_floor.add_child(wade_shape)
+	root.add_child(wade_floor)
+	var wader := packed.instantiate() as Player
+	wader.position = Vector3(0.0, 0.1, 0.0)
+	wader.water_probe = shallow
+	root.add_child(wader)
+	for frame in 10:
+		await physics_frame
+	_check("shallow water is wading, not swimming", wader.wading and not wader.swimming,
+		"swimming %s wading %s" % [str(wader.swimming), str(wader.wading)])
+	var wade_start := wader.position.z
+	Input.action_press("move_forward")
+	for frame in 20:
+		await physics_frame
+	Input.action_release("move_forward")
+	var wade_distance := absf(wader.position.z - wade_start)
+	var full_distance := wader.walk_speed * 20.0 / 60.0
+	_check("wading moves slower than walking",
+		wade_distance > 0.1 and wade_distance < full_distance * 0.85,
+		"wade %f walk %f" % [wade_distance, full_distance])
+	_check("the wader stays on the floor", wader.is_on_floor(), "y %f" % wader.position.y)
+	wader.queue_free()
+	wade_floor.queue_free()
+	await physics_frame
 	_finish()
 
 

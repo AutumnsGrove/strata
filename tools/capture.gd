@@ -1,6 +1,6 @@
 extends SceneTree
 
-## Drives S7 windowed and captures 1:1 PNGs into screenshots/ (gitignored).
+## Drives S8 windowed and captures 1:1 PNGs into screenshots/ (gitignored).
 ##
 ## Run: godot --path . --script res://tools/capture.gd
 ## Bounded: it quits after the last capture, and never leaves a window open. It uses its own
@@ -33,8 +33,8 @@ func _run() -> void:
 
 	# Create the world through the list, the same way a player would.
 	var world_list := main.get_node("WorldList") as WorldList
-	world_list.name_field.text = "Ruin Walk"
-	world_list.seed_field.text = "2"
+	world_list.name_field.text = "Village Walk"
+	world_list.seed_field.text = "7"
 	world_list.create_button.pressed.emit()
 	await _settle()
 	await _settle()
@@ -49,19 +49,115 @@ func _run() -> void:
 	world.update_around(player.global_position)
 	world.flush()
 
-	# 1. The four new tiles on a board in daylight: dark brick, dark metal, portal, machine.
+	# 1. The two new village tiles on a board in daylight: planks, path, with cobble and wood.
+	# Clear any tree out of the board and its camera spot first.
+	for z in range(0, 11):
+		for x in range(-6, 4):
+			for y in range(world.data.gen.height_at(x, z) + 1,
+					world.data.gen.height_at(x, z) + 14):
+				var id := world.data.get_block(x, y, z)
+				if id == BlockTable.WOOD or id == BlockTable.LEAVES:
+					world.data.set_block(x, y, z, BlockTable.AIR)
 	var board_base := _max_height(world, -4, 1, 2, 8) + 1
-	var tiles := [BlockTable.DARK_BRICK, BlockTable.DARK_METAL, BlockTable.PORTAL,
-		BlockTable.MACHINE]
+	var tiles := [BlockTable.PLANKS, BlockTable.PATH, BlockTable.COBBLE, BlockTable.WOOD]
 	for index in tiles.size():
 		world.data.set_block(-3 + index, board_base, 4, int(tiles[index]))
 	_rebuild_chunks(world, -5, 2, 1, 7)
 	_teleport(player, world, Vector3(-1.5, float(board_base) + 0.5, 8.5),
 		Vector3(-1.5, float(board_base) + 0.5, 4.0))
 	await _settle()
-	await _capture("s7-tiles.png")
+	await _capture("s8-tiles.png")
 
-	# 2. A 4x5 portal frame built by hand near spawn, dark brick with dark metal corners.
+	# 2. A village: houses around the crossroads lanes, with its open well in the plaza.
+	var gen := world.data.gen as WorldGen
+	var village := _find_village(gen, Vector2i(0, 0))
+	if not village.is_empty():
+		var placements: Array[Dictionary] = village["placements"]
+		var lane: Array[Vector2i] = village["lane"]
+		var lane_info := _main_lane(lane)
+		var along_x: bool = lane_info["along_x"]
+		var lane_floor := _max_height(world, mini(lane_info["min_x"], lane_info["max_x"]),
+			maxi(lane_info["min_x"], lane_info["max_x"]), mini(lane_info["min_z"], lane_info["max_z"]),
+			maxi(lane_info["min_z"], lane_info["max_z"]))
+		var house_a := _first_house(placements)
+		var well := _first_of(placements, StructureTable.WELL)
+		print("capture: village at %s lane %s along_x=%s placements=%d"
+			% [str(village["cell"]), str(lane_info), str(along_x), placements.size()])
+		var start_x := float(lane_info["min_x"])
+		var end_x := float(lane_info["max_x"])
+		var start_z := float(lane_info["min_z"])
+		var end_z := float(lane_info["max_z"])
+		# Eye-level shot looking down the main lane through the crossroads.
+		if along_x:
+			var lane_mid_z := float(lane_info["row"]) + 1.0
+			_teleport(player, world, Vector3(start_x - 9.0, float(lane_floor) + 2.0, lane_mid_z),
+				Vector3(end_x + 2.0, float(lane_floor) + 1.5, lane_mid_z))
+		else:
+			var lane_mid_x := float(lane_info["col"]) + 1.0
+			_teleport(player, world, Vector3(lane_mid_x, float(lane_floor) + 2.0, start_z - 9.0),
+				Vector3(lane_mid_x, float(lane_floor) + 1.5, end_z + 2.0))
+		await _settle()
+		await _capture("s8-village-lane.png")
+
+		# Elevated overview of the whole crossroads village: lanes, plaza, well and houses.
+		var mid_x := (start_x + end_x) * 0.5
+		var mid_z := (start_z + end_z) * 0.5
+		if along_x:
+			_teleport(player, world, Vector3(mid_x, float(lane_floor) + 24.0, mid_z - 19.0),
+				Vector3(mid_x, float(lane_floor) + 1.0, mid_z))
+		else:
+			_teleport(player, world, Vector3(mid_x - 19.0, float(lane_floor) + 24.0, mid_z),
+				Vector3(mid_x, float(lane_floor) + 1.0, mid_z))
+		await _settle()
+		await _capture("s8-village-overview.png")
+
+		# A house front from across the lane: gable roof, eaves, windows, doorway, chimney.
+		if not house_a.is_empty():
+			var house: Structure = house_a["structure"]
+			var hx0: int = house_a["x0"]
+			var hz0: int = house_a["z0"]
+			var hy: int = house_a["floor_y"]
+			var cx := float(hx0) + float(house.size.x) * 0.5
+			var cz := float(hz0) + float(house.size.z) * 0.5
+			if along_x:
+				var lane_z := float(lane_info["row"]) + 1.0
+				var cam_x := cx - 5.0 if cx > mid_x else cx + 5.0
+				_teleport(player, world, Vector3(cam_x, float(hy) + 8.5, lane_z),
+					Vector3(cx, float(hy) + 2.5, cz))
+			else:
+				var lane_x := float(lane_info["col"]) + 1.0
+				var cam_z := cz - 5.0 if cz > mid_z else cz + 5.0
+				_teleport(player, world, Vector3(lane_x, float(hy) + 8.5, cam_z),
+					Vector3(cx, float(hy) + 2.5, cz))
+			await _settle()
+			await _capture("s8-house.png")
+
+		# The open well in its little path plaza.
+		if not well.is_empty():
+			var well_structure: Structure = well["structure"]
+			var wx := float(well["x0"]) + float(well_structure.size.x) * 0.5
+			var wz := float(well["z0"]) + float(well_structure.size.z) * 0.5
+			var wy: int = well["floor_y"]
+			_teleport(player, world, Vector3(wx + 3.5, float(wy) + 3.5, wz - 3.5),
+				Vector3(wx, float(wy) + 1.0, wz))
+			await _settle()
+			await _capture("s8-well.png")
+
+	# 2b. Below the water line: the teal fog and tint, and looking up at the surface.
+	var deep := _deep_water(world)
+	if not deep.is_empty():
+		var dx: int = deep["x"]
+		var dz: int = deep["z"]
+		var sea := WorldGen.SEA_LEVEL
+		_fly_to(player, Vector3(float(dx) + 0.5, float(sea) - 1.5, float(dz) + 0.5))
+		_aim_at(player, Vector3(float(dx) + 6.5, float(sea) - 2.0, float(dz) + 0.5))
+		world.update_around(player.global_position)
+		world.flush()
+		await _settle()
+		await _capture("s8-underwater.png")
+		_fly_to(player, Vector3(0.5, float(gen.height_at(0, 0) + 1) + 0.5, 0.5))
+
+	# 3. A portal back near spawn, step through, and see the converted ruins of The Dark.
 	var portal_ground := _max_height(world, -1, 2, -4, -1)
 	var portal_y0 := portal_ground + 1
 	_build_unlit_frame(world, 0, portal_y0, -4, portal_ground)
@@ -70,25 +166,12 @@ func _run() -> void:
 	hud.hotbar.select(7)
 	var portal_view_y := maxf(float(portal_y0) + 0.6,
 		float(_max_height(world, -1, 2, -3, 3)) + 1.2)
-	var portal_view := Vector3(0.5, portal_view_y, 2.5)
-	var portal_target := Vector3(0.5, float(portal_y0) + 1.5, -3.5)
-	_teleport(player, world, portal_view, portal_target)
-	await _settle()
-	await _capture("s7-portal-unlit.png")
-
-	# 3. Ignite it the way a player does: step up to the frame and right-click inside holding
-	#    dark brick, then step back for the lit shot.
 	_fly_to(player, Vector3(0.5, float(portal_y0), -2.5))
 	_aim_at(player, Vector3(0.5, float(portal_y0) + 0.05, -3.6))
+	world.update_around(player.global_position)
+	world.flush()
 	await process_frame
-	var lit := interaction.place_selected()
-	print("capture: ignite through interaction = %s" % str(lit))
-	_fly_to(player, portal_view)
-	_aim_at(player, portal_target)
-	await _settle()
-	await _capture("s7-portal-lit.png")
-
-	# 4. Step into the portal: arrive at the same x/z in the dark dimension.
+	interaction.place_selected()
 	player.position = Vector3(0.5, float(portal_y0), -3.5)
 	player.velocity = Vector3.ZERO
 	await _settle()
@@ -100,47 +183,50 @@ func _run() -> void:
 		float(_max_height(world, -1, 2, -3, 3)) + 1.2), 2.5))
 	_aim_at(player, Vector3(0.5, float(landing_y) + 1.5, -3.5))
 	await _settle()
-	await _capture("s7-dark-arrival.png")
+	await _capture("s8-dark-arrival.png")
 
-	# 5. A ruin of the dark plain: broken brick and metal walls with a portal frame and a machine.
-	var ruin_choice: Dictionary = _find_ruin(world.data.gen as RuinGen, Vector2i(0, -1))
-	var ruin: Dictionary = ruin_choice["ruin"]
-	var cell: Vector2i = ruin_choice["cell"]
-	var x0: int = ruin["x0"]
-	var z0: int = ruin["z0"]
-	var width: int = ruin["width"]
-	var depth: int = ruin["depth"]
-	var floor_y: int = ruin["floor_y"]
-	var height: int = ruin["height"]
-	print("capture: ruin at cell %s origin (%d, %d) %dx%d h%d portal=%s"
-		% [str(cell), x0, z0, width, depth, height, str(ruin["portal"])])
-	var centre_x := float(x0) + float(width) * 0.5
-	var centre_z := float(z0) + float(depth) * 0.5
-	_teleport(player, world, Vector3(centre_x, float(floor_y) + 4.5, centre_z + float(depth) * 0.5 + 4.5),
-		Vector3(centre_x, float(floor_y) + 2.0, centre_z))
-	await _settle()
-	await _capture("s7-dark-ruins.png")
-
-	# 6. Inside the ruin: its unlit portal frame and the machine block.
-	var frame_target := Vector3(centre_x, float(floor_y) + 3.0, float(z0 + depth / 2) + 0.5)
-	var machine: Dictionary = (world.data.gen as RuinGen)._machine_at(ruin, cell)
-	var target := frame_target
-	if not machine.is_empty():
-		var machine_centre := Vector3(float(machine["x"]) + 0.5, float(floor_y) + 1.5,
-			float(machine["z"]) + 0.5)
-		target = (frame_target + machine_centre) * 0.5
-	_teleport(player, world, Vector3(float(x0) + 1.5, float(floor_y) + 1.0,
-		float(z0 + 1) + 0.5), target)
-	await _settle()
-	await _capture("s7-dark-room.png")
-
-	if not machine.is_empty():
-		var machine_centre2 := Vector3(float(machine["x"]) + 0.5, float(floor_y) + 1.0,
-			float(machine["z"]) + 0.5)
-		_teleport(player, world, Vector3(float(x0) + float(width) - 1.5, float(floor_y) + 1.0,
-			float(z0) + 1.5), machine_centre2)
+	var ruin_gen := world.data.gen as RuinGen
+	var portal_ruin := _find_ruin(ruin_gen, Vector2i(0, -1), StructureTable.RUIN_PORTAL)
+	if not portal_ruin.is_empty():
+		var placement: Dictionary = portal_ruin["placement"]
+		var structure: Structure = placement["structure"]
+		var x0: int = placement["x0"]
+		var z0: int = placement["z0"]
+		var floor_y: int = placement["floor_y"]
+		var cx := float(x0) + float(structure.size.x) * 0.5
+		var cz := float(z0) + float(structure.size.z) * 0.5
+		print("capture: portal ruin at cell %s origin (%d, %d) floor %d"
+			% [str(portal_ruin["cell"]), x0, z0, floor_y])
+		_teleport(player, world, Vector3(cx, float(floor_y) + 5.0,
+			cz - float(structure.size.z) * 0.5 - 5.0),
+			Vector3(cx, float(floor_y) + 2.0, cz))
 		await _settle()
-		await _capture("s7-dark-machine.png")
+		await _capture("s8-dark-ruins.png")
+		var frame_centre := _frame_centre(world, placement)
+		if frame_centre != Vector3.ZERO:
+			var cam_x := float(x0) + 1.5 if frame_centre.x > cx else float(x0) + float(structure.size.x) - 1.5
+			var cam_z := float(z0) + 1.5 if frame_centre.z > cz else float(z0) + float(structure.size.z) - 1.5
+			_teleport(player, world, Vector3(cam_x, float(floor_y) + 1.0, cam_z),
+				frame_centre + Vector3(0.0, 0.5, 0.0))
+		else:
+			_teleport(player, world, Vector3(float(x0) + 1.5, float(floor_y) + 1.0,
+				float(z0) + 1.5), Vector3(cx, float(floor_y) + 2.5, cz))
+		await _settle()
+		await _capture("s8-dark-room.png")
+
+	var machine_ruin := _find_ruin(ruin_gen, Vector2i(0, -1), StructureTable.RUIN_MACHINE)
+	if not machine_ruin.is_empty():
+		var m_placement: Dictionary = machine_ruin["placement"]
+		var m_structure: Structure = m_placement["structure"]
+		var mx0: int = m_placement["x0"]
+		var mz0: int = m_placement["z0"]
+		var mfloor: int = m_placement["floor_y"]
+		var mcx := float(mx0) + float(m_structure.size.x) * 0.5
+		var mcz := float(mz0) + float(m_structure.size.z) * 0.5
+		_teleport(player, world, Vector3(float(mx0) + 1.5, float(mfloor) + 1.0,
+			float(mz0) + 1.5), Vector3(mcx, float(mfloor) + 1.4, mcz))
+		await _settle()
+		await _capture("s8-dark-machine.png")
 
 	main.queue_free()
 	await process_frame
@@ -188,29 +274,125 @@ func _max_height(world: World, x0: int, x1: int, z0: int, z1: int) -> int:
 	return high
 
 
-## Find a ruin near a cell that has both a portal frame and a machine, preferring a large one.
-func _find_ruin(gen: RuinGen, around: Vector2i) -> Dictionary:
-	for radius in range(4, 12):
-		var best := {}
-		var best_score := -1
+## The village nearest a cell: its placements and path lane.
+func _find_village(gen: WorldGen, around: Vector2i) -> Dictionary:
+	for radius in range(1, 8):
 		for dz in range(-radius, radius + 1):
 			for dx in range(-radius, radius + 1):
-				if maxi(absi(dx), absi(dz)) != radius and radius > 4:
+				if maxi(absi(dx), absi(dz)) != radius:
 					continue
 				var cell := around + Vector2i(dx, dz)
-				var ruin := gen.ruin_in_cell(cell)
-				if ruin.is_empty() or not bool(ruin["portal"]):
+				var placements := gen.placements_in_cell(cell)
+				var lane := gen.path_cells_in_cell(cell)
+				if placements.size() >= 2 and lane.size() >= 8:
+					return {"cell": cell, "placements": placements, "lane": lane}
+	return {}
+
+
+func _first_house(placements: Array[Dictionary]) -> Dictionary:
+	for placement in placements:
+		var structure: Structure = placement["structure"]
+		if structure.id == StructureTable.HOUSE_SMALL or structure.id == StructureTable.HOUSE_LONG:
+			return placement
+	return {}
+
+
+func _first_of(placements: Array[Dictionary], template_id: String) -> Dictionary:
+	for placement in placements:
+		var structure: Structure = placement["structure"]
+		if structure.id == template_id:
+			return placement
+	return {}
+
+
+## The centre of the unlit frame a portal ruin carries, found by asking Portal on the ruin's air
+## cells, or Vector3.ZERO when none is found.
+func _frame_centre(world: World, placement: Dictionary) -> Vector3:
+	var structure: Structure = placement["structure"]
+	var x0: int = placement["x0"]
+	var z0: int = placement["z0"]
+	var floor_y: int = placement["floor_y"]
+	for lz in structure.size.z:
+		for lx in structure.size.x:
+			for ly in structure.size.y:
+				if structure.block_at(Vector3i(lx, ly, lz)) != BlockTable.AIR:
 					continue
-				var machine: Dictionary = gen._machine_at(ruin, cell)
-				var score := int(ruin["width"]) * int(ruin["depth"])
-				if not machine.is_empty():
-					score += 1000
-				score -= absi(dx) * 10 + absi(dz) * 10
-				if score > best_score:
-					best_score = score
-					best = {"cell": cell, "ruin": ruin}
-		if not best.is_empty():
-			return best
+				var frame := Portal.find_frame(world.data, Vector3i(x0 + lx, floor_y + ly, z0 + lz))
+				if frame.is_empty():
+					continue
+				var origin: Vector3i = frame["origin"]
+				var width: int = frame["width"]
+				var height: int = frame["height"]
+				if int(frame["axis"]) == 0:
+					return Vector3(float(origin.x) + float(width - 1) * 0.5,
+						float(origin.y) + float(height - 1) * 0.5, float(frame["plane"]) + 0.5)
+				return Vector3(float(frame["plane"]) + 0.5,
+					float(origin.y) + float(height - 1) * 0.5,
+					float(origin.z) + float(width - 1) * 0.5)
+	return Vector3.ZERO
+
+
+## The long main lane of a village: its bounding range, direction and the z row (x lane) or x
+## column (z lane) that carries the most path cells.
+func _main_lane(lane: Array[Vector2i]) -> Dictionary:
+	var min_x: int = lane[0].x
+	var max_x: int = lane[0].x
+	var min_z: int = lane[0].y
+	var max_z: int = lane[0].y
+	var rows := {}
+	var cols := {}
+	for point in lane:
+		min_x = mini(min_x, point.x)
+		max_x = maxi(max_x, point.x)
+		min_z = mini(min_z, point.y)
+		max_z = maxi(max_z, point.y)
+		rows[point.y] = int(rows.get(point.y, 0)) + 1
+		cols[point.x] = int(cols.get(point.x, 0)) + 1
+	var along_x := max_x - min_x > max_z - min_z
+	var best_row := min_z
+	var best_count := -1
+	for key in rows:
+		if int(rows[key]) > best_count:
+			best_count = int(rows[key])
+			best_row = int(key)
+	var best_col := min_x
+	best_count = -1
+	for key in cols:
+		if int(cols[key]) > best_count:
+			best_count = int(cols[key])
+			best_col = int(key)
+	return {"min_x": min_x, "max_x": max_x, "min_z": min_z, "max_z": max_z,
+		"along_x": along_x, "row": best_row, "col": best_col}
+
+
+## The deepest lake column near the origin for the underwater shots.
+func _deep_water(world: World) -> Dictionary:
+	var best := {}
+	var sea := WorldGen.SEA_LEVEL
+	for z in range(-100, 101, 2):
+		for x in range(-100, 101, 2):
+			var ground: int = world.data.gen.height_at(x, z)
+			if ground > sea - 4:
+				continue
+			if not BlockTable.is_water(world.data.gen.block_at(x, sea, z)):
+				continue
+			if best.is_empty() or ground < int(best["ground"]):
+				best = {"x": x, "z": z, "ground": ground}
+	return best
+
+
+## The nearest ruin placement of a template kind around a cell.
+func _find_ruin(gen: RuinGen, around: Vector2i, template_id: String) -> Dictionary:
+	for radius in range(1, 14):
+		for dz in range(-radius, radius + 1):
+			for dx in range(-radius, radius + 1):
+				if maxi(absi(dx), absi(dz)) != radius:
+					continue
+				var cell := around + Vector2i(dx, dz)
+				for placement in gen.placements_in_cell(cell):
+					var structure: Structure = placement["structure"]
+					if structure.id == template_id:
+						return {"cell": cell, "placement": placement}
 	return {}
 
 

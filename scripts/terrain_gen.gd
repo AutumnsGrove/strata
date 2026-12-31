@@ -26,3 +26,18 @@ func block_at(_x: int, _y: int, _z: int) -> int:
 ## Generate one chunk column from the seed alone.
 func generate_chunk(chunk_position: Vector2i) -> Chunk:
 	return Chunk.new(chunk_position)
+
+
+## A stable unsigned hash of the seed and two coordinates plus a salt (D6: deterministic from the
+## seed alone, no global RNG).
+static func hash_int(world_seed: int, x: int, z: int, salt: int) -> int:
+	var h := (world_seed & 0x7fffffff) + 0x9e3779b9
+	h = ((h ^ (x * 73856093)) * 19349663) & 0x7fffffff
+	h = ((h ^ (z * 83492791)) * 2971215073) & 0x7fffffff
+	h = ((h ^ (salt * 49979687)) * 16777619) & 0x7fffffff
+	return h
+
+
+## The same hash scaled into 0..1.
+static func hash01(world_seed: int, x: int, z: int, salt: int) -> float:
+	return float(hash_int(world_seed, x, z, salt) % 1000003) / 1000003.0
