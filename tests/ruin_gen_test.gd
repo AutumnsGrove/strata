@@ -48,7 +48,7 @@ func _run() -> void:
 	_check("nothing in the plain generates water",
 		not _any_block(gen, BlockTable.WATER, BlockTable.WATER_1))
 
-	# Ruins stand on the 24×24 grid and stay inside their own cell.
+	# Ruins stand on the 24×24 grid as templates and stay inside their own cell.
 	var ruins := 0
 	var portal_ruins := 0
 	var machine_ruins := 0
@@ -56,60 +56,62 @@ func _run() -> void:
 	for cz in range(-2, 3):
 		for cx in range(-2, 3):
 			var cell := Vector2i(cx, cz)
-			var ruin := gen.ruin_in_cell(cell)
-			if ruin.is_empty():
-				continue
-			ruins += 1
-			if bool(ruin["portal"]):
-				portal_ruins += 1
-			if not gen._machine_at(ruin, cell).is_empty():
-				machine_ruins += 1
-			var x0: int = ruin["x0"]
-			var z0: int = ruin["z0"]
-			if x0 <= cx * RuinGen.RUIN_CELL or x0 + int(ruin["width"]) >= (cx + 1) * RuinGen.RUIN_CELL \
-					or z0 <= cz * RuinGen.RUIN_CELL or z0 + int(ruin["depth"]) >= (cz + 1) * RuinGen.RUIN_CELL:
-				inside_cells = false
+			for placement in gen.placements_in_cell(cell):
+				ruins += 1
+				var structure: Structure = placement["structure"]
+				if structure.id == StructureTable.RUIN_PORTAL:
+					portal_ruins += 1
+				if structure.id == StructureTable.RUIN_MACHINE:
+					machine_ruins += 1
+				var x0: int = placement["x0"]
+				var z0: int = placement["z0"]
+				if x0 <= cx * RuinGen.RUIN_CELL or x0 + structure.size.x >= (cx + 1) * RuinGen.RUIN_CELL \
+						or z0 <= cz * RuinGen.RUIN_CELL or z0 + structure.size.z >= (cz + 1) * RuinGen.RUIN_CELL:
+					inside_cells = false
 	_check("the plain has ruins", ruins > 0, "%d ruins" % ruins)
 	_check("some ruins carry a portal frame", portal_ruins > 0, "%d portal ruins" % portal_ruins)
 	_check("some ruins hold a machine", machine_ruins > 0, "%d machine ruins" % machine_ruins)
 	_check("every ruin stays inside its own 24×24 cell", inside_cells)
 	_check("the same seed has the same ruin in a cell",
-		gen.ruin_in_cell(Vector2i(0, 0)) == other.ruin_in_cell(Vector2i(0, 0)))
+		_sig(gen.placements_in_cell(Vector2i(0, 0))) == _sig(other.placements_in_cell(Vector2i(0, 0))))
 	_check("a ruin is found in a generated chunk of the plain", _any_block(gen,
 		BlockTable.DARK_BRICK) and _any_block(gen, BlockTable.DARK_METAL)
 		and _any_block(gen, BlockTable.MACHINE))
 
-	# A portal ruin's frame is a 4×5 ring of frame blocks around a 2×3 clear opening.
-	var frame_checked := false
-	for cz in range(-4, 5):
-		for cx in range(-4, 5):
-			var cell := Vector2i(cx, cz)
-			var ruin := gen.ruin_in_cell(cell)
-			if ruin.is_empty() or not bool(ruin["portal"]):
-				continue
-			var x0: int = ruin["x0"]
-			var z0: int = ruin["z0"]
-			var plane_z: int = z0 + int(ruin["depth"]) / 2
-			var floor_y: int = ruin["floor_y"]
-			var ring_ok := true
-			var opening_ok := true
-			for row in RuinGen.FRAME_HEIGHT:
-				for lx in RuinGen.FRAME_WIDTH:
-					var id := gen.block_at(x0 + 1 + lx, floor_y + 1 + row, plane_z)
-					var edge := lx == 0 or lx == RuinGen.FRAME_WIDTH - 1 \
-						or row == 0 or row == RuinGen.FRAME_HEIGHT - 1
-					if edge:
-						if not BlockTable.is_frame_block(id):
-							ring_ok = false
-					elif id != BlockTable.AIR:
-						opening_ok = false
-			_check("a ruin's frame is a 4×5 ring of frame blocks", ring_ok)
-			_check("a ruin's frame has a clear 2×3 opening", opening_ok)
-			frame_checked = true
-			break
-		if frame_checked:
-			break
-	_check("a portal ruin was checked", frame_checked)
+	# A portal ruin's placed frame is a real unlit portal frame in the dark world.
+	var dark := WorldData.new(7, DimensionTable.DARK)
+	var dark_gen := dark.gen as RuinGen
+	var dark_portal := {}
+	for cz in range(-2, 3):
+		for cx in range(-2, 3):
+			for placement in dark_gen.placements_in_cell(Vector2i(cx, cz)):
+				var structure: Structure = placement["structure"]
+				if structure.id == StructureTable.RUIN_PORTAL and dark_portal.is_empty():
+					dark_portal = placement
+	_check("a portal ruin was placed", not dark_portal.is_empty())
+	if not dark_portal.is_empty():
+		var portal_structure: Structure = dark_portal["structure"]
+		var x0: int = dark_portal["x0"]
+		var z0: int = dark_portal["z0"]
+		var floor_y: int = dark_portal["floor_y"]
+		var inside := Vector3i.ZERO
+		var found := false
+		for lz in portal_structure.size.z:
+			for lx in portal_structure.size.x:
+				for ly in portal_structure.size.y:
+					if portal_structure.block_at(Vector3i(lx, ly, lz)) != BlockTable.AIR:
+						continue
+					var frame := Portal.find_frame(dark, Vector3i(x0 + lx, floor_y + ly, z0 + lz))
+					if not frame.is_empty():
+						found = true
+						inside = Vector3i(x0 + lx, floor_y + ly, z0 + lz)
+						break
+				if found:
+					break
+			if found:
+				break
+		_check("a ruin's placed frame is a valid unlit portal frame", found)
+		_check("the placed frame can be lit", found and not Portal.light(dark, inside).is_empty())
 
 	# A generated chunk matches the one-block lookup everywhere, including across a chunk seam.
 	var data := WorldData.new(7, DimensionTable.DARK)
@@ -136,6 +138,15 @@ func _run() -> void:
 		data.get_block(0, data.gen.height_at(0, 0), 0) != BlockTable.AIR)
 
 	_finish()
+
+
+func _sig(placements: Array[Dictionary]) -> String:
+	var parts: Array[String] = []
+	for placement in placements:
+		var structure: Structure = placement["structure"]
+		parts.append("%s@%d,%d,%d" % [structure.id, placement["x0"], placement["z0"],
+			placement["floor_y"]])
+	return "|".join(parts)
 
 
 func _any_block(gen: RuinGen, wanted: int, also: int = -1) -> bool:
