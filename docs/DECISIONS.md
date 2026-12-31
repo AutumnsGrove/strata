@@ -1013,3 +1013,8 @@ Godot's import.
   stay square, because macOS does not mask an icon set this way.
 - **The icon applies to the running game only.** The editor keeps Godot's icon, and the Dock name
   stays "Godot" until there is an exported app, which D3 does not ask for.
+
+## D110 — The icon is the sliced chunk, with no portal
+
+Autumn picked **strata** over the provisional island of D109: "i like the secnd one WITHOUT the
+portal. it doesnt need to be a focused thing on it". The portal is not part of the icon.

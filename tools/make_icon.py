@@ -17,7 +17,7 @@ from bake_textures import ROOT, TEXTURE_ROOT, load_grid, load_palette
 
 OUT_DIR = ROOT / "design" / "icon"
 APP_DIR = ROOT / "icon"
-CHOSEN = "island"
+CHOSEN = "strata"
 CANVAS = 512
 # Apple's Dock grid, scaled from 1024: an 824px rounded body inside a transparent margin.
 MAC_BODY = CANVAS * 824 / 1024
