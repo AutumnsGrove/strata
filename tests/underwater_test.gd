@@ -84,6 +84,7 @@ func _run() -> void:
 	_check("underwater cools the ambient light",
 		environment.ambient_light_color.is_equal_approx(main.UNDERWATER_AMBIENT))
 	_check("underwater shows the screen tint", tint.visible)
+	_check("underwater fog affects the sky fully", is_equal_approx(environment.fog_sky_affect, 1.0))
 
 	# Surfacing restores the overworld's atmosphere and hides the tint.
 	player.position = Vector3(0.5, float(world.data.gen.height_at(0, 0) + 1), 0.5)
@@ -97,6 +98,9 @@ func _run() -> void:
 	_check("surfacing restores the overworld ambient colour",
 		environment.ambient_light_color.is_equal_approx(overworld["ambient_color"]))
 	_check("surfacing hides the screen tint", not tint.visible)
+	_check("surfacing restores the dimension's fog sky affect",
+		is_equal_approx(environment.fog_sky_affect, float(overworld["fog_sky_affect"])),
+		"got %f" % environment.fog_sky_affect)
 
 	main.queue_free()
 	await process_frame

@@ -1092,3 +1092,16 @@ feel (D112).
   (0.06, 0.27, 0.34) at 0.12 density, fog-sky 1.0, ambient colour (0.32, 0.52, 0.58) and shows a
   screen tint ColorRect (0.05, 0.35, 0.45, 0.28); surfacing re-runs `apply_dimension()` to restore
   the dimension's own atmosphere (so it works in both dimensions).
+
+## D114 — S8 review fixes: swim speed and fog-sky ownership
+
+Two findings from pi-review on PR #8, both fixed with tests:
+
+- **Swimming now actually uses `swim_speed`.** The horizontal speed pick used `walk_speed` in
+  deep water (`wading` is false while swimming); it now chooses `swim_speed` when swimming, the
+  wade factor when wading, else `walk_speed`. `player_test` adds a horizontal-velocity assertion
+  in deep water.
+- **`fog_sky_affect` belongs to the dimension record.** Each dimension record now carries a
+  `fog_sky_affect` (overworld 0.0, The Dark 1.0), `apply_dimension()` always restores it, and
+  the underwater override still sets 1.0 while submerged. `underwater_test` checks the restore on
+  surfacing and `dimension_table_test` checks the records own the field.

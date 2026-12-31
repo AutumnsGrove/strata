@@ -256,6 +256,7 @@ func apply_dimension() -> void:
 		environment.ambient_light_energy = float(record["ambient_energy"])
 		environment.background_energy_multiplier = float(record["sky_energy"])
 		environment.fog_enabled = bool(record["fog_enabled"])
+		environment.fog_sky_affect = float(record.get("fog_sky_affect", 0.0))
 		if bool(record["fog_enabled"]):
 			environment.fog_light_color = record["fog_color"]
 			environment.fog_density = float(record["fog_density"])

@@ -176,6 +176,14 @@ func _run() -> void:
 	_check("swimming does not free-fall",
 		swimmer.velocity.y > -swimmer.sink_speed - 0.5,
 		"vy %f" % swimmer.velocity.y)
+	_check("swim speed is slower than walk speed", swimmer.swim_speed < swimmer.walk_speed)
+	Input.action_press("move_forward")
+	await physics_frame
+	var swim_horizontal := Vector2(swimmer.velocity.x, swimmer.velocity.z).length()
+	Input.action_release("move_forward")
+	_check("swimming moves horizontally at swim speed",
+		is_equal_approx(swim_horizontal, swimmer.swim_speed),
+		"horizontal %f" % swim_horizontal)
 	_check("with no input the swimmer sinks slowly",
 		swimmer.velocity.y <= 0.0 and swimmer.velocity.y < -0.1,
 		"vy %f" % swimmer.velocity.y)

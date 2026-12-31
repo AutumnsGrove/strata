@@ -72,7 +72,11 @@ func _physics_process(delta: float) -> void:
 			vertical -= 1.0
 		velocity = direction * fly_speed + Vector3.UP * vertical * fly_speed
 	else:
-		var speed := walk_speed * (wade_speed_factor if wading else 1.0)
+		var speed := walk_speed
+		if swimming:
+			speed = swim_speed
+		elif wading:
+			speed = walk_speed * wade_speed_factor
 		velocity.x = direction.x * speed
 		velocity.z = direction.z * speed
 		if swimming:
