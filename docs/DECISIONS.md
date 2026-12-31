@@ -1040,3 +1040,19 @@ the next slice, and chose to **add new tiles** for villages rather than reuse ex
   - A village is a small deterministic set of houses (and a path lane, and a well) inside one
     larger cell, only on dry grass with each building's own footing levelled by its foundation.
   - Trees never cut through a structure footprint.
+
+## D112 — S8 grows swimming and an underwater look; villages get another pass
+
+**2026-12-31.** Autumn walked the S8 village seed 7 windowed. Her verdict on the slice so far:
+the world "feels alright" and she found a village, but the village "feels mid", and the water has
+no feeling: "u cant... like... swim! and when youre IN THE WATER - its like you just sink to the
+bottom. and it looks like regular sky. theres no feeling or visual of being underwater".
+
+- **Swimming and underwater look land now in S8** rather than waiting for a separate slice: a
+  water state on the player (wading, buoyant swimming, rising with jump, sinking slowly, getting
+  out on land) and an underwater camera/environment treatment (blue-green tint and fog when the
+  camera is below the water surface), with the player reading the active dimension's water.
+- **Villages get another pass in the same slice**, both halves: the house templates redesigned
+  (less plain boxes, better roofs/openings/detail) and a denser layout than one straight lane
+  (more buildings, a cross-lane or little square, details like a well/lamps/gardens).
+- The S8 verdict is still open until the recaptured villages and water are shown.
