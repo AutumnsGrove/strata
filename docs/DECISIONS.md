@@ -1207,3 +1207,21 @@ you had to build your way up or walk around.
 - No auto-step is added: the classic jump is the way up a block, as in Minecraft.
 - `player_test` now checks the apex clears a block with margin and drives the player at a real
   one-block step (forward + jump) until it stands on top.
+
+## D120 — The UI scales with the window
+
+**2027-01-01.** Playing fullscreen, Autumn found the UI too small: "ive been full screening the
+app, and the UI looks really small there. can we make the UI scale with window size?"
+
+- **Canvas stretch at the design size.** `project.godot` sets `display/window/stretch/mode =
+  "canvas_items"` and `display/window/stretch/aspect = "expand"` on the existing 1280×720
+  viewport. The 3D world keeps rendering at the window's native resolution; every CanvasLayer UI
+  — the HUD, inventory panel, pause menu and world list — is laid out in 1280×720 design pixels
+  and scaled by the window: 1.5× at 1920×1080, 2× at 2560×1440, 1.36× on a fullscreen 1512×982
+  laptop panel. Aspect expand gives wider or taller windows extra room instead of shrinking the
+  UI; the 640×360 minimum still scales down to 0.5×.
+- **Crisp icons stay crisp:** `InventoryPanel` keeps nearest filtering, so block icons stay
+  pixel-sharp at any scale.
+- `ui_scale_test` asserts the stretch settings and the root window's content scale; checked
+  windowed with a 1920×1080 capture pass (HUD, inventory panel, pause menu and world list all
+  scale together).

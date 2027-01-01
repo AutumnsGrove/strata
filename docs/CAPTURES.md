@@ -182,4 +182,6 @@ mode tests and the retired hotbar test), `make validate` valid and clean.
 | `s9-inventory.png` | E in survival opens the Minecraft-style inventory panel (D117): a beveled light-grey panel with three rows of inset dark-grey pack slots (`10 path x20`, `11 machine x3`, counts only above one) over a gap and the nine-slot hotbar row holding the 16×16 block icons and counts, the selected grass slot framed in white, and the bottom HUD bar hidden behind the panel. |
 | `s9-pause.png` | Escape in the running survival world opens the Game Menu (D118): the world dimmed behind a centered "Game Menu" title and three grey beveled buttons — Back to Game, Save and Return to World List, Quit to Desktop — with the scene tree paused. |
 
-**Verdict:** awaiting Autumn's look.
+**Verdict (2027-01-01, D118–D120):** after the Minecraft-style inventory panel, the Escape pause
+screen, the raised jump and UI scaling, she said "yes yes this feels better." Accepted; she also
+reported fullscreen making the UI too small, which became D120 (canvas_items stretch).
