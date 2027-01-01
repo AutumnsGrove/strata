@@ -116,6 +116,20 @@ func _run() -> void:
 	_check("pitch clamps at the bottom", is_equal_approx(player.pitch, -player.pitch_limit),
 		"pitch %f" % player.pitch)
 
+	# S9/D122: mouse look reads the raw screen delta, so the canvas stretch never changes sensitivity.
+	player.yaw = 0.0
+	player.pitch = 0.0
+	var motion := InputEventMouseMotion.new()
+	motion.relative = Vector2(100.0, 0.0)
+	motion.screen_relative = Vector2(150.0, 0.0)
+	player.look_motion(motion)
+	_check("mouse look uses the raw screen delta, not the scaled relative delta",
+		is_equal_approx(player.yaw, -150.0 * player.mouse_sensitivity),
+		"yaw %f" % player.yaw)
+	player.look_motion(InputEventMouseMotion.new())
+	_check("an empty mouse motion leaves the view alone", is_equal_approx(player.yaw,
+		-150.0 * player.mouse_sensitivity))
+
 	# Movement follows yaw.
 	player.yaw = 0.0
 	_check("forward at yaw 0 is -Z",

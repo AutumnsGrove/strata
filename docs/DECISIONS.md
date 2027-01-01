@@ -1241,3 +1241,16 @@ feature work and instead "focus on hill climbing performance as much as we can."
 - **What does not change:** the gate stays `make check` green with tests passing and a windowed
   capture for anything a player sees; feature slices (hunger and health, crafting and tools,
   mobs; D115) wait until the pass is done or Autumn calls otherwise.
+
+## D122 — S9 review fix: mouse look reads the raw screen delta
+
+**2027-01-01.** pi-review found a real regression from D120's `canvas_items` stretch: Godot
+transforms `InputEventMouseMotion.relative` into the scaled UI space, so passing it to `look()` made
+mouse sensitivity vary with window size (about 0.67× at 1920×1080, 0.5× at 2560×1440, 2× at the
+640×360 minimum). `ui_scale_test` never fed a mouse event so it did not see it.
+
+- **Fix:** `Player.look_motion(event)` reads `screen_relative`, the raw screen-pixel delta, and
+  `_unhandled_input` routes mouse motion through it. Sensitivity is back to 1× at every window
+  size.
+- **Test:** `player_test` feeds a motion event whose `relative` (100) and `screen_relative` (150)
+  differ and asserts the yaw follows the screen delta, plus an empty-motion no-op.

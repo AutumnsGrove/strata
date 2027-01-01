@@ -49,7 +49,7 @@ func _ready() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		look((event as InputEventMouseMotion).relative)
+		look_motion(event as InputEventMouseMotion)
 	elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed \
 			and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -101,6 +101,12 @@ func _in_water(at: Vector3) -> bool:
 		return false
 	var id: int = water_probe.call(floori(at.x), floori(at.y), floori(at.z))
 	return BlockTable.is_water(id)
+
+
+## Turn the view by a mouse-motion event: its raw screen delta, not the stretch-scaled `relative`
+## (D120, D122), so mouse-look sensitivity stays the same at every window size.
+func look_motion(event: InputEventMouseMotion) -> void:
+	look(event.screen_relative)
 
 
 ## Turn the view by a mouse delta in pixels. Yaw wraps; pitch clamps inside pitch_limit.
