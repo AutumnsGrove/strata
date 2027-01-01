@@ -104,14 +104,14 @@ func start_world(chosen: Dictionary) -> void:
 	interaction = WorldInteraction.new()
 	interaction.name = "Interaction"
 	interaction.world = world
-	interaction.hotbar = hud.hotbar
+	interaction.inventory = hud.inventory
 	if player != null:
 		interaction.camera = player.camera
 		interaction.body = player
 	add_child(interaction)
 	held = HeldItem.new()
 	held.name = "HeldItem"
-	held.hotbar = hud.hotbar
+	held.inventory = hud.inventory
 	held.player = player
 	if player != null:
 		held.camera = player.camera

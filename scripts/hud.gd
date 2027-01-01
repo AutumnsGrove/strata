@@ -1,14 +1,14 @@
 class_name Hud
 extends CanvasLayer
 
-## S3: the hotbar and palette on screen (D29, D73, D75). A bottom bar of nine slot labels with the
-## current slot marked; keys 1–9 select, the mouse wheel cycles, and E opens a searchable palette
-## that assigns a block to the current slot. Simple text labels on purpose — the D37 pixel-art
-## HUD waits for survival.
+## S3: the hotbar and palette on screen (D29, D73, D75), now over the inventory's hotbar slots
+## (D116). A bottom bar of nine slot labels with the current slot marked; keys 1–9 select, the
+## mouse wheel cycles, and E opens a searchable palette that assigns a block to the current slot.
+## Simple text labels on purpose — the D37 pixel-art HUD waits for survival.
 
 const SLOT_WIDTH := 96
 
-var hotbar: Hotbar
+var inventory: Inventory
 var slot_labels: Array[Label] = []
 var palette_center: CenterContainer
 var palette_panel: PanelContainer
@@ -20,9 +20,9 @@ var dimension_label: Label
 
 
 func _ready() -> void:
-	if hotbar == null:
-		hotbar = Hotbar.new()
-	hotbar.changed.connect(_refresh)
+	if inventory == null:
+		inventory = Inventory.creative_default()
+	inventory.changed.connect(_refresh)
 	_build()
 	_refresh()
 
@@ -40,14 +40,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 		if key.keycode >= KEY_1 and key.keycode <= KEY_9:
-			hotbar.select(key.keycode - KEY_1)
+			inventory.select(key.keycode - KEY_1)
 			get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.pressed and not palette_open:
 		var button := event as InputEventMouseButton
 		if button.button_index == MOUSE_BUTTON_WHEEL_UP:
-			hotbar.cycle(-1)
+			inventory.cycle(-1)
 		elif button.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			hotbar.cycle(1)
+			inventory.cycle(1)
 
 
 func _build() -> void:
@@ -88,7 +88,7 @@ func _build() -> void:
 	bar.name = "Slots"
 	bar.alignment = BoxContainer.ALIGNMENT_CENTER
 	bar_panel.add_child(bar)
-	for index in Hotbar.SLOTS:
+	for index in Inventory.HOTBAR_SLOTS:
 		var label := Label.new()
 		label.name = "Slot%d" % (index + 1)
 		label.custom_minimum_size = Vector2(SLOT_WIDTH, 26)
@@ -143,8 +143,8 @@ func _build() -> void:
 func _refresh() -> void:
 	for index in slot_labels.size():
 		var label := slot_labels[index]
-		var chosen := index == hotbar.selected
-		label.text = "%s%d %s" % ["▸ " if chosen else "  ", index + 1, hotbar.slot_name(index)]
+		var chosen := index == inventory.selected
+		label.text = "%s%d %s" % ["▸ " if chosen else "  ", index + 1, _slot_name(index)]
 		label.set_meta("selected", chosen)
 		label.add_theme_color_override("font_color",
 			Color(1.0, 0.95, 0.55) if chosen else Color(0.82, 0.84, 0.88))
@@ -178,7 +178,7 @@ func _refresh_palette() -> void:
 		palette_list.remove_child(button)
 		button.queue_free()
 	palette_buttons.clear()
-	for id in Hotbar.palette(search_field.text):
+	for id in ItemTable.blocks(search_field.text):
 		var button := Button.new()
 		button.text = BlockTable.name_of(id)
 		button.pressed.connect(func() -> void: _choose(id))
@@ -186,6 +186,13 @@ func _refresh_palette() -> void:
 		palette_buttons.append(button)
 
 
+func _slot_name(index: int) -> String:
+	var item := inventory.item_at(index)
+	if item == Inventory.NO_ITEM:
+		return "empty"
+	return ItemTable.name_of(item)
+
+
 func _choose(block_id: int) -> void:
-	hotbar.assign(block_id)
+	inventory.assign(block_id)
 	close_palette()

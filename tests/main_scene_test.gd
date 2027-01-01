@@ -128,7 +128,7 @@ func _run() -> void:
 		_check("the interaction is wired to the world", interaction.world == stream_world)
 		_check("the interaction aims through the player camera", interaction.camera == player.camera)
 		_check("the interaction keeps the player's space clear", interaction.body == player)
-		_check("the interaction places the hotbar's block", interaction.hotbar == hud.hotbar)
+		_check("the interaction places the hotbar slot's block", interaction.inventory == hud.inventory)
 		player.pitch = -player.pitch_limit
 		player.look(Vector2.ZERO)
 		var surface := stream_world.data.gen.height_at(0, 0)
@@ -148,11 +148,11 @@ func _run() -> void:
 	var held := player.get_node_or_null("CameraPivot/SpringArm/Camera/HeldItem") as HeldItem
 	_check("the scene has a held-item preview", held != null)
 	if held != null and hud != null:
-		_check("the held item is wired to the hotbar", held.hotbar == hud.hotbar)
+		_check("the held item is wired to the inventory", held.inventory == hud.inventory)
 		_check("the held item starts on the grass block",
 			held.mesh_instance != null and held.mesh_instance.mesh != null
 			and held.mesh_instance.visible)
-		hud.hotbar.select(3)
+		hud.inventory.select(3)
 		_check("the held item follows the selection",
 			held.mesh_instance != null and held.mesh_instance.mesh != null)
 		player.toggle_view()
@@ -165,7 +165,7 @@ func _run() -> void:
 		await process_frame
 		_check("the held item returns in first person",
 			held.mesh_instance != null and held.mesh_instance.visible)
-		hud.hotbar.select(0)
+		hud.inventory.select(0)
 
 	# Edits mark the world dirty; the autosave writes them to the world's folder.
 	var surface := stream_world.data.gen.height_at(0, 0)

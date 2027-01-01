@@ -31,11 +31,11 @@ func _run() -> void:
 	camera.rotation = Vector3(-PI * 0.5, 0.0, 0.0)
 	await process_frame
 
-	var hotbar := Hotbar.new()
+	var inventory := Inventory.creative_default()
 	var interaction := WorldInteraction.new()
 	interaction.world = world
 	interaction.camera = camera
-	interaction.hotbar = hotbar
+	interaction.inventory = inventory
 	root.add_child(interaction)
 	await process_frame
 
@@ -54,8 +54,8 @@ func _run() -> void:
 
 	_check("placing the selected block succeeds", interaction.place_selected())
 	_check("the placed block is grass", world.get_block(8, surface, 8) == BlockTable.GRASS)
-	hotbar.select(3)
-	_check("the third slot is cobble", hotbar.selected_block() == BlockTable.COBBLE)
+	inventory.select(3)
+	_check("the third slot is cobble", inventory.selected_block() == BlockTable.COBBLE)
 	interaction.break_targeted()
 	_check("placing puts the newly selected block",
 		interaction.place_selected() and world.get_block(8, surface, 8) == BlockTable.COBBLE)
@@ -74,8 +74,8 @@ func _run() -> void:
 
 	# The empty slot places nothing.
 	interaction.break_targeted()
-	hotbar.select(8)
-	_check("the empty slot holds air", hotbar.selected_block() == BlockTable.AIR)
+	inventory.select(8)
+	_check("the empty slot holds air", inventory.selected_block() == BlockTable.AIR)
 	_check("the empty slot places nothing", not interaction.place_selected())
 	_check("the cell stays air", world.get_block(8, surface, 8) == BlockTable.AIR)
 
@@ -89,8 +89,8 @@ func _run() -> void:
 			var edge := row == -1 or row == 3 or col == -1 or col == 2
 			if edge:
 				world.set_block(frame_x + col, frame_y + row, frame_z, BlockTable.DARK_BRICK)
-	hotbar.assign(BlockTable.DARK_BRICK, 0)
-	hotbar.select(0)
+	inventory.assign(BlockTable.DARK_BRICK, 0)
+	inventory.select(0)
 	camera.position = Vector3(13.5, 94.5, 15.5)
 	camera.look_at(Vector3(13.5, 90.5, 12.5), Vector3.UP)
 	await process_frame
@@ -111,7 +111,7 @@ func _run() -> void:
 	_check("right-clicking a lit frame with dark brick keeps it lit and places nothing",
 		interaction.place_selected() and world.get_block(13, 90, frame_z) == BlockTable.PORTAL
 		and world.get_block(13, 94, frame_z) == BlockTable.AIR)
-	hotbar.assign(BlockTable.STONE, 0)
+	inventory.assign(BlockTable.STONE, 0)
 	_check("placing a solid block into a lit portal succeeds", interaction.place_selected())
 	_check("the placed stone replaced the portal block",
 		world.get_block(13, 90, frame_z) == BlockTable.STONE)
@@ -121,8 +121,8 @@ func _run() -> void:
 
 	# Light the frame again, then break a ring block: the portal goes out.
 	world.set_block(13, 90, frame_z, BlockTable.AIR)
-	hotbar.assign(BlockTable.DARK_BRICK, 0)
-	hotbar.select(0)
+	inventory.assign(BlockTable.DARK_BRICK, 0)
+	inventory.select(0)
 	camera.position = Vector3(13.5, 94.5, 15.5)
 	camera.look_at(Vector3(13.5, 90.5, 12.5), Vector3.UP)
 	await process_frame
@@ -140,7 +140,7 @@ func _run() -> void:
 		and world.get_block(12, 91, frame_z) == BlockTable.AIR)
 
 	# Out of reach: nothing to break or place.
-	hotbar.select(0)
+	inventory.select(0)
 	camera.position = Vector3(8.5, float(surface + 20), 8.5)
 	_check("a block out of reach is not targeted", interaction.target().is_empty())
 	_check("breaking nothing does nothing", not interaction.break_targeted())

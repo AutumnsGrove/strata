@@ -19,7 +19,7 @@ func _run() -> void:
 	root.add_child(hud)
 	await process_frame
 
-	_check("the hud owns a hotbar", hud.hotbar != null)
+	_check("the hud owns a hotbar", hud.inventory != null)
 	_check("the hud shows the dimension name", hud.dimension_label != null
 		and hud.dimension_label.text == "Overworld",
 		hud.dimension_label.text if hud.dimension_label != null else "")
@@ -35,7 +35,7 @@ func _run() -> void:
 	_check("the first slot starts marked", bool(hud.slot_labels[0].get_meta("selected", false)))
 	_check("only one slot is marked", _marked_slots(hud) == 1, "marked %d" % _marked_slots(hud))
 
-	hud.hotbar.select(2)
+	hud.inventory.select(2)
 	_check("selecting a slot moves the mark", bool(hud.slot_labels[2].get_meta("selected", false))
 		and not bool(hud.slot_labels[0].get_meta("selected", false)))
 	_check("slot 3 is labelled stone", hud.slot_labels[2].text.find("stone") >= 0,
@@ -43,19 +43,19 @@ func _run() -> void:
 
 	# Keys 1-9 select a slot.
 	_press_key(hud, KEY_5)
-	_check("pressing 5 selects the fifth slot", hud.hotbar.selected == 4,
-		"selected %d" % hud.hotbar.selected)
+	_check("pressing 5 selects the fifth slot", hud.inventory.selected == 4,
+		"selected %d" % hud.inventory.selected)
 	_check("the fifth slot is labelled sand", hud.slot_labels[4].text.find("sand") >= 0,
 		hud.slot_labels[4].text)
 	_press_key(hud, KEY_9)
-	_check("pressing 9 selects the empty slot", hud.hotbar.selected == 8)
+	_check("pressing 9 selects the empty slot", hud.inventory.selected == 8)
 
 	# The wheel cycles with wrap.
 	_press_wheel(hud, MOUSE_BUTTON_WHEEL_DOWN)
-	_check("the wheel down wraps to slot 1", hud.hotbar.selected == 0,
-		"selected %d" % hud.hotbar.selected)
+	_check("the wheel down wraps to slot 1", hud.inventory.selected == 0,
+		"selected %d" % hud.inventory.selected)
 	_press_wheel(hud, MOUSE_BUTTON_WHEEL_UP)
-	_check("the wheel up wraps back to the last slot", hud.hotbar.selected == 8)
+	_check("the wheel up wraps back to the last slot", hud.inventory.selected == 8)
 
 	# The palette opens with E, filters as you type, and assigns the chosen block.
 	_check("the palette starts hidden", not hud.palette_open)
@@ -71,7 +71,7 @@ func _run() -> void:
 		"%d buttons" % hud.palette_buttons.size())
 	hud.palette_buttons[0].pressed.emit()
 	_check("choosing a block assigns it to the current slot",
-		hud.hotbar.selected_block() == BlockTable.STONE)
+		hud.inventory.selected_block() == BlockTable.STONE)
 	_check("choosing a block closes the palette", not hud.palette_open)
 	_check("the slot label follows the assignment",
 		hud.slot_labels[8].text.find("stone") >= 0, hud.slot_labels[8].text)
@@ -88,11 +88,11 @@ func _run() -> void:
 	_check("the palette is hidden again", not hud.palette_center.visible)
 
 	# While the palette is open, keys do not change the hotbar.
-	hud.hotbar.select(0)
+	hud.inventory.select(0)
 	_press_key(hud, KEY_E)
 	_press_key(hud, KEY_3)
-	_check("number keys do nothing while the palette is open", hud.hotbar.selected == 0,
-		"selected %d" % hud.hotbar.selected)
+	_check("number keys do nothing while the palette is open", hud.inventory.selected == 0,
+		"selected %d" % hud.inventory.selected)
 	hud.close_palette()
 
 	_check("the hud shows a palette search field", hud.search_field != null)

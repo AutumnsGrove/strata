@@ -15,7 +15,7 @@ const BODY_HEIGHT := 1.8
 
 var world: World
 var camera: Camera3D
-var hotbar: Hotbar
+var inventory: Inventory
 ## The player node whose space is kept clear when placing (optional).
 var body: Node3D
 
@@ -79,12 +79,12 @@ func place_targeted(block_id: int) -> bool:
 	return true
 
 
-## Place whatever the hotbar has selected — or ignite the portal frame being aimed into, when
+## Place whatever the hotbar slot has selected — or ignite the portal frame being aimed into, when
 ## holding a frame block (D107).
 func place_selected() -> bool:
-	if hotbar == null:
+	if inventory == null:
 		return false
-	var block_id := hotbar.selected_block()
+	var block_id := inventory.selected_block()
 	if ignite_with(block_id):
 		return true
 	return place_targeted(block_id)
