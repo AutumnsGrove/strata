@@ -8,7 +8,9 @@ extends CharacterBody3D
 
 @export var walk_speed: float = 5.0
 @export var fly_speed: float = 10.0
-@export var jump_velocity: float = 5.5
+## S9/D118: a jump clears a one-block step (apex ≈ 1.28 blocks), as Minecraft's does; at 5.5 the
+## apex was 0.84 blocks and a single block was impossible to jump onto.
+@export var jump_velocity: float = 6.8
 @export var gravity: float = 18.0
 @export var mouse_sensitivity: float = 0.0025
 @export var pitch_limit: float = 1.55
@@ -55,8 +57,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		toggle_view()
 	elif event.is_action_pressed("toggle_fly"):
 		toggle_fly()
-	elif event.is_action_pressed("ui_cancel"):
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
 func _physics_process(delta: float) -> void:

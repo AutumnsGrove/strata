@@ -169,6 +169,39 @@ func _run() -> void:
 	await physics_frame
 	Input.action_release("jump")
 	_check("jumping gives upward velocity", walker.velocity.y > 0.0, "vy %f" % walker.velocity.y)
+
+	# S9/D118: a jump clears a one-block step, as Minecraft's does.
+	var apex := walker.jump_velocity * walker.jump_velocity / (2.0 * walker.gravity)
+	_check("a jump reaches above a one-block step", apex > 1.05, "apex %f" % apex)
+	var step_body := StaticBody3D.new()
+	var step_shape := CollisionShape3D.new()
+	var step_box := BoxShape3D.new()
+	step_box.size = Vector3(2.0, 1.0, 4.0)
+	step_shape.shape = step_box
+	step_body.add_child(step_shape)
+	step_body.position = Vector3(2.5, 0.5, 0.0)
+	root.add_child(step_body)
+	await physics_frame
+	for frame in 30:
+		await physics_frame
+	walker.position = Vector3(0.4, 0.05, 0.0)
+	walker.velocity = Vector3.ZERO
+	walker.yaw = 0.0
+	for frame in 5:
+		await physics_frame
+	Input.action_press("move_right")
+	Input.action_press("jump")
+	var stepped := false
+	for frame in 90:
+		await physics_frame
+		if walker.is_on_floor() and walker.position.y >= 0.9 and walker.position.x > 1.4:
+			stepped = true
+			break
+	Input.action_release("move_right")
+	Input.action_release("jump")
+	_check("a jump carries the player onto a one-block step", stepped,
+		"at %s floor %s" % [str(walker.position), str(walker.is_on_floor())])
+	step_body.queue_free()
 	walker.queue_free()
 	floor_body.queue_free()
 	await physics_frame

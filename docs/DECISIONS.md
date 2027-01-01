@@ -1193,3 +1193,17 @@ Escape only released the mouse, so the only exit was closing the window.
   Escape closes those screens before a second Escape opens the pause menu.
 - **Captured** `s9-pause.png`; `pause_menu_test` covers open/close/Escape and each button, and
   `main_scene_test` covers Escape pausing/resuming and the Save and Return path saving an edit.
+
+## D119 — A jump clears a one-block step
+
+**2027-01-01.** Also while testing, Autumn said jumping up steps was "super fucking annoying".
+The numbers said why: `jump_velocity` was 5.5 with `gravity` 18, an apex of 5.5² / 36 = **0.84
+blocks**, so a single block of terrain could not be jumped onto at all — the jump fell short and
+you had to build your way up or walk around.
+
+- **`Player.jump_velocity`** is raised from 5.5 to **6.8**, giving an apex of about 1.28 blocks
+  (Minecraft's jump reaches about 1.25), so one-block steps are jumped cleanly with a little
+  margin. Gravity, walk speed and swimming are untouched.
+- No auto-step is added: the classic jump is the way up a block, as in Minecraft.
+- `player_test` now checks the apex clears a block with margin and drives the player at a real
+  one-block step (forward + jump) until it stands on top.
