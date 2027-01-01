@@ -1,6 +1,7 @@
 extends SceneTree
 
-## Drives S8 windowed and captures 1:1 PNGs into screenshots/ (gitignored).
+## Drives S8 and the S9 inventory slice windowed and captures 1:1 PNGs into screenshots/
+## (gitignored).
 ##
 ## Run: godot --path . --script res://tools/capture.gd
 ## Bounded: it quits after the last capture, and never leaves a window open. It uses its own
@@ -31,10 +32,15 @@ func _run() -> void:
 	await _settle()
 	await _settle()
 
-	# Create the world through the list, the same way a player would.
+	# S9 (D116): the world list now offers survival as a real mode, before creating the world.
 	var world_list := main.get_node("WorldList") as WorldList
 	world_list.name_field.text = "Village Walk"
 	world_list.seed_field.text = "7"
+	world_list.mode_option.select(1)
+	await _settle()
+	await _capture("s9-world-list.png")
+	world_list.mode_option.select(0)
+	# Create the world through the list, the same way a player would.
 	world_list.create_button.pressed.emit()
 	await _settle()
 	await _settle()
@@ -48,6 +54,53 @@ func _run() -> void:
 	world.center = Vector2i(999999, 999999)
 	world.update_around(player.global_position)
 	world.flush()
+
+	# S9 (D116): creative at spawn, then survival with stacks, a real break and the inventory panel.
+	await _settle()
+	await _capture("s9-creative.png")
+	main.toggle_mode()
+	hud.inventory.add(BlockTable.GRASS, 11)
+	hud.inventory.add(BlockTable.COBBLE, 6)
+	hud.inventory.add(BlockTable.PLANKS, 34)
+	hud.inventory.add(BlockTable.PATH, 20)
+	hud.inventory.add(BlockTable.MACHINE, 3)
+	hud.inventory.add(BlockTable.SAND, 40)
+	player.pitch = -1.05
+	player.look(Vector2.ZERO)
+	await _settle()
+	var survival_target := interaction.target()
+	var broken_id := BlockTable.AIR
+	var broken_cell := Vector3i.ZERO
+	if not survival_target.is_empty():
+		broken_cell = survival_target["block"]
+		broken_id = world.get_block(broken_cell.x, broken_cell.y, broken_cell.z)
+	if interaction.break_targeted():
+		print("capture: survival broke %s (%s)" % [str(broken_cell), BlockTable.name_of(broken_id)])
+	hud.inventory.select(1)
+	await _settle()
+	await _capture("s9-survival.png")
+	if broken_id != BlockTable.AIR:
+		var dropped_slot := -1
+		for index in Inventory.SLOTS:
+			if hud.inventory.item_at(index) == broken_id:
+				dropped_slot = index
+				break
+		if dropped_slot >= 0:
+			if dropped_slot < Inventory.HOTBAR_SLOTS:
+				hud.inventory.select(dropped_slot)
+			else:
+				hud.inventory.move(dropped_slot, hud.inventory.selected)
+			var before_count := hud.inventory.selected_count()
+			var placed := interaction.place_selected()
+			print("capture: survival placed %s back=%s count %d -> %d"
+				% [BlockTable.name_of(broken_id), str(placed), before_count,
+					hud.inventory.selected_count()])
+	hud.inventory.select(0)
+	hud.open_inventory()
+	await _settle()
+	await _capture("s9-inventory.png")
+	hud.close_inventory()
+	main.toggle_mode()
 
 	# 1. The two new village tiles on a board in daylight: planks, path, with cobble and wood.
 	# Clear any tree out of the board and its camera spot first.
@@ -162,8 +215,8 @@ func _run() -> void:
 	var portal_y0 := portal_ground + 1
 	_build_unlit_frame(world, 0, portal_y0, -4, portal_ground)
 	_rebuild_chunks(world, -4, 5, -8, 1)
-	hud.hotbar.assign(BlockTable.DARK_BRICK, 7)
-	hud.hotbar.select(7)
+	hud.inventory.assign(BlockTable.DARK_BRICK, 7)
+	hud.inventory.select(7)
 	var portal_view_y := maxf(float(portal_y0) + 0.6,
 		float(_max_height(world, -1, 2, -3, 3)) + 1.2)
 	_fly_to(player, Vector3(0.5, float(portal_y0), -2.5))

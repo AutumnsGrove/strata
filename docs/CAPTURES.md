@@ -158,3 +158,25 @@ Also checked: `make check` green (35 tests), `make validate` valid and clean.
 
 **Verdict (2026-12-31, D113):** "looks good looks good" — accepted: the redesigned village,
 the open well, the swimming/underwater look and the template-built dark ruins all confirmed.
+
+## S9 — Survival pass, first slice: items, inventory and the mode switch
+
+**2026-12-31, 1280×720, Godot 4.7.2 Metal Forward+ on Apple M2.**
+
+Command: `godot --path . --script res://tools/capture.gd` (windowed, bounded, own throwaway worlds
+folder, view distance 4). The capture sets Mode to Survival on the world list, creates the world
+as creative, takes the creative HUD at spawn, toggles to survival with M, adds trees of stacks to
+the inventory, looks down, breaks a grass block through `WorldInteraction.break_targeted()` (the
+drop lands as `grass x13`), selects the dirt slot, captures the survival HUD, places the grass
+back through `place_selected()` (the stack drops back to `x12`), opens the inventory panel with E,
+then toggles back to creative and runs the S8 village, water and dark-dimension shots unchanged
+(46 tests green at the time of capture — inventory, items and modes were added alongside).
+
+| Shot | What it shows |
+|---|---|
+| `s9-world-list.png` | The New world form with Mode set to Survival (the option that was "(later)" is now a real choice) beside the still-disabled Cliffs terrain. |
+| `s9-creative.png` | Creative at spawn: the mode label reads "Creative" under "Overworld", the hotbar shows the nine classic slots by name with no counts, and the held grass block sits lower right. |
+| `s9-survival.png` | After M switches to survival and a grass block is broken: the label reads "Survival", every hotbar slot shows its stack (`grass x13`, `dirt x1`, `cobble x7`, `sand x41`, `planks x34`), the broken block is gone from the ground and slot 2 dirt is selected with its held block. |
+| `s9-inventory.png` | E in survival opens the Inventory panel: three rows of pack slots (`10 path x20`, `11 machine x3`, the rest empty) over the nine-slot hotbar with its stacks and the selected slot marked, while the HUD hotbar stays visible below. |
+
+**Verdict:** awaiting Autumn's look.
