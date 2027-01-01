@@ -169,8 +169,9 @@ as creative, takes the creative HUD at spawn, toggles to survival with M, adds t
 the inventory, looks down, breaks a grass block through `WorldInteraction.break_targeted()` (the
 drop lands as `grass x13`), selects the dirt slot, captures the survival HUD, places the grass
 back through `place_selected()` (the stack drops back to `x12`), opens the inventory panel with E,
-then toggles back to creative and runs the S8 village, water and dark-dimension shots unchanged
-(46 tests green at the time of capture — inventory, items and modes were added alongside).
+then toggles back to creative and runs the S8 village, water and dark-dimension shots unchanged.
+Also checked: `make check` green (37 test files, up from 35 with the three new item, inventory and
+mode tests and the retired hotbar test), `make validate` valid and clean.
 
 | Shot | What it shows |
 |---|---|
