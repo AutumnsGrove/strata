@@ -177,6 +177,26 @@ func _run() -> void:
 	_check("the toggle_mode event switches the mode", main.mode == ModeTable.SURVIVAL)
 	main.toggle_mode()
 
+	# S9 (D118): Escape opens the pause screen, pauses the tree, and Back to Game or Escape again
+	# resumes.
+	_check("the world has a hidden pause menu",
+		main.pause_menu != null and not main.pause_menu.is_open)
+	var esc_event := InputEventAction.new()
+	esc_event.action = "ui_cancel"
+	esc_event.pressed = true
+	main._unhandled_input(esc_event)
+	_check("Escape opens the pause menu", main.pause_menu.is_open
+		and main.pause_menu.visible and main.get_tree().paused,
+		"open %s paused %s" % [str(main.pause_menu.is_open), str(main.get_tree().paused)])
+	_check("opening the pause menu again is refused", not main.open_pause())
+	main.pause_menu._unhandled_input(esc_event)
+	_check("Escape again closes the pause menu and unpauses",
+		not main.pause_menu.is_open and not main.get_tree().paused)
+	main._unhandled_input(esc_event)
+	main.pause_menu.resume_button.pressed.emit()
+	_check("Back to Game closes the pause menu and unpauses",
+		not main.pause_menu.is_open and not main.get_tree().paused)
+
 	# The held-item preview hangs off the player camera and follows the hotbar.
 	var held := player.get_node_or_null("CameraPivot/SpringArm/Camera/HeldItem") as HeldItem
 	_check("the scene has a held-item preview", held != null)
@@ -345,8 +365,13 @@ func _run() -> void:
 		var edit_y: int = main.world.data.gen.height_at(6, 6)
 		main.world.set_block(6, edit_y, 6, BlockTable.AIR)
 		_check("an edit in the reloaded world marks it dirty", main.dirty)
-		main.show_world_list()
+		main._unhandled_input(esc_event)
+		_check("Escape opens the pause menu over the reloaded world", main.pause_menu != null
+			and main.pause_menu.is_open and main.get_tree().paused)
+		main.pause_menu.return_button.pressed.emit()
 		await process_frame
+		_check("Save and Return to World List leaves the world and unpauses",
+			main.world == null and main.world_list != null and not main.get_tree().paused)
 		_check("returning to the list saves the edits", not main.dirty)
 		var after_return: Dictionary = main.store.load_edits("test-world")
 		var restored := WorldData.new(2)

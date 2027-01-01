@@ -1171,3 +1171,25 @@ pointing me at Minecraft's inventory screens.
   the hotbar row itself, as Minecraft does) and returns when it closes; a small hint line sits
   under the panel. The bottom bar stays text until the D37 pixel-art HUD; crafting grid, player
   preview and armor/offhand slots wait for the crafting slice (D22, D24).
+
+## D118 — Escape opens a pause screen with a game menu
+
+**2027-01-01.** Testing the branch windowed, Autumn found there was no way out of a running world:
+"there is no... escape screen! there is no way to get out of a game once you are in the game!"
+Escape only released the mouse, so the only exit was closing the window.
+
+- **`PauseMenu`** (`scripts/pause_menu.gd`, CanvasLayer, `PROCESS_MODE_ALWAYS`) is added to every
+  running world. Escape in a running world pauses the scene tree and shows a Minecraft-flavoured
+  **Game Menu** over a 55% black dim: **Back to Game**, **Save and Return to World List**, and
+  **Quit to Desktop**, on grey beveled buttons under white outlined title text.
+- **What each choice does:** Escape again or Back to Game unpauses and recaptures the mouse; Save
+  and Return closes the menu, saves edits/mode/inventory through `show_world_list()` and returns to
+  the world list; Quit to Desktop saves the window settings and the world, then quits. While the
+  menu is open the scene tree is paused, so the player, water, day/night clock, chunk streaming and
+  autosave all freeze. `_close_world()` unpauses and drops the menu, so no paused tree can leak
+  into the world list or the next world.
+- **Input order:** the player's old "Escape releases the mouse" branch is removed — Escape is the
+  pause key now. The HUD still gets Escape first when the palette or inventory panel is open, so
+  Escape closes those screens before a second Escape opens the pause menu.
+- **Captured** `s9-pause.png`; `pause_menu_test` covers open/close/Escape and each button, and
+  `main_scene_test` covers Escape pausing/resuming and the Save and Return path saving an edit.

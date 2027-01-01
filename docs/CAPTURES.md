@@ -169,7 +169,8 @@ as creative, takes the creative HUD at spawn, toggles to survival with M, adds t
 the inventory, looks down, breaks a grass block through `WorldInteraction.break_targeted()` (the
 drop lands as `grass x13`), selects the dirt slot, captures the survival HUD, places the grass
 back through `place_selected()` (the stack drops back to `x12`), opens the inventory panel with E,
-then toggles back to creative and runs the S8 village, water and dark-dimension shots unchanged.
+closes it and presses Escape for the pause screen, resumes, toggles back to creative and runs the S8
+village, water and dark-dimension shots unchanged.
 Also checked: `make check` green (37 test files, up from 35 with the three new item, inventory and
 mode tests and the retired hotbar test), `make validate` valid and clean.
 
@@ -179,5 +180,6 @@ mode tests and the retired hotbar test), `make validate` valid and clean.
 | `s9-creative.png` | Creative at spawn: the mode label reads "Creative" under "Overworld", the hotbar shows the nine classic slots by name with no counts, and the held grass block sits lower right. |
 | `s9-survival.png` | After M switches to survival and a grass block is broken: the label reads "Survival", every hotbar slot shows its stack (`grass x13`, `dirt x1`, `cobble x7`, `sand x41`, `planks x34`), the broken block is gone from the ground and slot 2 dirt is selected with its held block. |
 | `s9-inventory.png` | E in survival opens the Minecraft-style inventory panel (D117): a beveled light-grey panel with three rows of inset dark-grey pack slots (`10 path x20`, `11 machine x3`, counts only above one) over a gap and the nine-slot hotbar row holding the 16×16 block icons and counts, the selected grass slot framed in white, and the bottom HUD bar hidden behind the panel. |
+| `s9-pause.png` | Escape in the running survival world opens the Game Menu (D118): the world dimmed behind a centered "Game Menu" title and three grey beveled buttons — Back to Game, Save and Return to World List, Quit to Desktop — with the scene tree paused. |
 
 **Verdict:** awaiting Autumn's look.

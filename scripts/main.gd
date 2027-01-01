@@ -8,7 +8,8 @@ extends Node3D
 ## is applied from its record, and standing in a lit portal carries the player to the other
 ## dimension at the same x/z, finding or building a portal there. S9 (D116) starts the world in
 ## the mode its metadata names, with the matching starting inventory, and M switches between
-## creative and survival in the running world.
+## creative and survival in the running world. Escape opens the pause screen (D118): Back to
+## Game, Save and Return to World List, or Quit to Desktop.
 
 const PRIME_RADIUS := 2
 ## D47 puts the player at the origin; seed 2's lake is to the south-west, so spawn faces it.
@@ -42,6 +43,7 @@ var hud: Hud
 var interaction: WorldInteraction
 var held: HeldItem
 var world_list: WorldList
+var pause_menu: PauseMenu
 var dirty := false
 var autosave_elapsed := 0.0
 ## True once the player has been clear of any portal block, so stepping through fires once and
@@ -140,6 +142,12 @@ func start_world(chosen: Dictionary) -> void:
 		player.camera.add_child(held)
 	else:
 		add_child(held)
+	pause_menu = PauseMenu.new()
+	pause_menu.name = "PauseMenu"
+	add_child(pause_menu)
+	pause_menu.resume_requested.connect(_on_pause_resume)
+	pause_menu.return_to_list_requested.connect(_on_pause_return)
+	pause_menu.quit_requested.connect(_on_pause_quit)
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	portal_armed = true
@@ -172,6 +180,11 @@ func save_world() -> bool:
 
 
 func _close_world() -> void:
+	if pause_menu != null:
+		pause_menu.close()
+		pause_menu.queue_free()
+		pause_menu = null
+	get_tree().paused = false
 	if world_list != null:
 		world_list.queue_free()
 		world_list = null
@@ -228,6 +241,10 @@ func _process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if world == null:
 		return
+	if event.is_action_pressed("ui_cancel"):
+		if open_pause():
+			get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("toggle_mode"):
 		if toggle_mode():
 			get_viewport().set_input_as_handled()
@@ -256,6 +273,30 @@ func set_mode(new_mode: String) -> bool:
 ## Flip creative <-> survival (M in the running world).
 func toggle_mode() -> bool:
 	return set_mode(ModeTable.other(mode))
+
+
+## Open the pause screen (Escape in a running world, D118). Refused with no world running or when
+## the menu is already open.
+func open_pause() -> bool:
+	if world == null or pause_menu == null or pause_menu.is_open:
+		return false
+	pause_menu.open()
+	return true
+
+
+func _on_pause_resume() -> void:
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _on_pause_return() -> void:
+	show_world_list()
+
+
+func _on_pause_quit() -> void:
+	save_window_settings()
+	save_world()
+	get_tree().quit()
 
 
 ## Step through a lit portal the player is standing in (D107): arrive at the same x/z in the other

@@ -1,7 +1,7 @@
 extends SceneTree
 
-## Drives S8 and the S9 inventory slice windowed and captures 1:1 PNGs into screenshots/
-## (gitignored).
+## Drives S8 and the S9 inventory slice (items, mode switch, pause screen) windowed and captures
+## 1:1 PNGs into screenshots/ (gitignored).
 ##
 ## Run: godot --path . --script res://tools/capture.gd
 ## Bounded: it quits after the last capture, and never leaves a window open. It uses its own
@@ -100,6 +100,13 @@ func _run() -> void:
 	await _settle()
 	await _capture("s9-inventory.png")
 	hud.close_inventory()
+	var esc := InputEventAction.new()
+	esc.action = "ui_cancel"
+	esc.pressed = true
+	main._unhandled_input(esc)
+	await _settle()
+	await _capture("s9-pause.png")
+	main.pause_menu.resume_button.pressed.emit()
 	main.toggle_mode()
 
 	# 1. The two new village tiles on a board in daylight: planks, path, with cobble and wood.
