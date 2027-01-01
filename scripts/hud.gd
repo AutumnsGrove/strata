@@ -1,10 +1,12 @@
 class_name Hud
 extends CanvasLayer
 
-## S3: the hotbar and palette on screen (D29, D73, D75), now over the inventory's hotbar slots
-## (D116). A bottom bar of nine slot labels with the current slot marked; keys 1–9 select, the
-## mouse wheel cycles, and E opens a searchable palette that assigns a block to the current slot.
-## Simple text labels on purpose — the D37 pixel-art HUD waits for survival.
+## S3/S9: the hotbar, palette and inventory on screen (D29, D73, D75, D116), over the inventory's
+## slots. A bottom bar of nine slot labels with the current slot marked; keys 1–9 select and the
+## mouse wheel cycles. E opens the searchable block palette in creative (assigning a block to the
+## current slot) and the item-stack inventory panel in survival (pack slots swap with the selected
+## hotbar slot, hotbar slots select). The mode label sits under the dimension name and survival
+## hotbar labels show stack counts. Simple text on purpose — the D37 pixel-art HUD waits.
 
 const SLOT_WIDTH := 96
 
@@ -16,7 +18,14 @@ var search_field: LineEdit
 var palette_list: VBoxContainer
 var palette_buttons: Array[Button] = []
 var palette_open := false
+var inventory_center: CenterContainer
+var inventory_panel: PanelContainer
+var inventory_buttons: Array[Button] = []
+var inventory_open := false
 var dimension_label: Label
+var mode_label: Label
+## The active game mode (D116); creative is the default for a bare HUD in tests.
+var mode: String = ModeTable.CREATIVE
 
 
 func _ready() -> void:
@@ -30,19 +39,23 @@ func _ready() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		var key := event as InputEventKey
-		if palette_open:
+		if palette_open or inventory_open:
 			if key.keycode == KEY_ESCAPE:
 				close_palette()
+				close_inventory()
 				get_viewport().set_input_as_handled()
 			return
 		if event.is_action_pressed("open_palette") or key.keycode == KEY_E:
-			open_palette()
+			if mode == ModeTable.SURVIVAL:
+				open_inventory()
+			else:
+				open_palette()
 			get_viewport().set_input_as_handled()
 			return
 		if key.keycode >= KEY_1 and key.keycode <= KEY_9:
 			inventory.select(key.keycode - KEY_1)
 			get_viewport().set_input_as_handled()
-	elif event is InputEventMouseButton and event.pressed and not palette_open:
+	elif event is InputEventMouseButton and event.pressed and not palette_open and not inventory_open:
 		var button := event as InputEventMouseButton
 		if button.button_index == MOUSE_BUTTON_WHEEL_UP:
 			inventory.cycle(-1)
@@ -65,6 +78,15 @@ func _build() -> void:
 	dimension_label.add_theme_constant_override("outline_size", 4)
 	dimension_label.text = DimensionTable.name_of(DimensionTable.OVERWORLD)
 	root.add_child(dimension_label)
+
+	mode_label = Label.new()
+	mode_label.name = "Mode"
+	mode_label.position = Vector2(14, 36)
+	mode_label.add_theme_color_override("font_color", Color(0.9, 0.92, 1.0))
+	mode_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
+	mode_label.add_theme_constant_override("outline_size", 4)
+	mode_label.text = ModeTable.name_of(mode)
+	root.add_child(mode_label)
 
 	var column := VBoxContainer.new()
 	column.name = "Column"
@@ -139,15 +161,71 @@ func _build() -> void:
 	palette_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(palette_list)
 
+	inventory_center = CenterContainer.new()
+	inventory_center.name = "Inventory"
+	inventory_center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	inventory_center.visible = false
+	root.add_child(inventory_center)
+
+	inventory_panel = PanelContainer.new()
+	inventory_panel.name = "InventoryPanel"
+	inventory_panel.add_theme_stylebox_override("panel", palette_style)
+	inventory_center.add_child(inventory_panel)
+
+	var inventory_box := VBoxContainer.new()
+	inventory_box.name = "InventoryBox"
+	inventory_box.add_theme_constant_override("separation", 6)
+	inventory_panel.add_child(inventory_box)
+
+	var inventory_title := Label.new()
+	inventory_title.name = "Title"
+	inventory_title.text = "Inventory — Esc to close"
+	inventory_box.add_child(inventory_title)
+
+	var inventory_hint := Label.new()
+	inventory_hint.name = "Hint"
+	inventory_hint.text = "Click a pack slot to swap it with the selected hotbar slot"
+	inventory_box.add_child(inventory_hint)
+
+	var pack_grid := GridContainer.new()
+	pack_grid.name = "Pack"
+	pack_grid.columns = Inventory.HOTBAR_SLOTS
+	inventory_box.add_child(pack_grid)
+
+	var hotbar_grid := GridContainer.new()
+	hotbar_grid.name = "Hotbar"
+	hotbar_grid.columns = Inventory.HOTBAR_SLOTS
+	inventory_box.add_child(hotbar_grid)
+
+	inventory_buttons.resize(Inventory.SLOTS)
+	for index in range(Inventory.PACK_SLOTS):
+		var pack_slot := Inventory.HOTBAR_SLOTS + index
+		inventory_buttons[pack_slot] = _make_slot_button(pack_slot, pack_grid)
+	for hotbar_slot in range(Inventory.HOTBAR_SLOTS):
+		inventory_buttons[hotbar_slot] = _make_slot_button(hotbar_slot, hotbar_grid)
+
 
 func _refresh() -> void:
 	for index in slot_labels.size():
 		var label := slot_labels[index]
 		var chosen := index == inventory.selected
-		label.text = "%s%d %s" % ["▸ " if chosen else "  ", index + 1, _slot_name(index)]
+		var text := _slot_text(index)
+		label.text = "%s%d %s" % ["▸ " if chosen else "  ", index + 1, text]
 		label.set_meta("selected", chosen)
 		label.add_theme_color_override("font_color",
 			Color(1.0, 0.95, 0.55) if chosen else Color(0.82, 0.84, 0.88))
+	_refresh_inventory()
+
+
+## Switch the HUD to the active mode (D116): the label names it, the hotbar shows counts in
+## survival, and any open palette or inventory panel closes.
+func set_mode(new_mode: String) -> void:
+	mode = new_mode
+	if mode_label != null:
+		mode_label.text = ModeTable.name_of(mode)
+	close_palette()
+	close_inventory()
+	_refresh()
 
 
 ## Show which dimension the player is in (D107).
@@ -161,15 +239,36 @@ func open_palette() -> void:
 	palette_center.visible = true
 	search_field.text = ""
 	_refresh_palette()
-	if DisplayServer.get_name() != "headless":
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_release_mouse()
 	search_field.grab_focus()
 
 
 func close_palette() -> void:
 	palette_open = false
 	palette_center.visible = false
-	if DisplayServer.get_name() != "headless":
+	_release_mouse()
+
+
+## Open the item-stack inventory panel (survival's E, D116).
+func open_inventory() -> void:
+	inventory_open = true
+	inventory_center.visible = true
+	_refresh_inventory()
+	_release_mouse()
+
+
+func close_inventory() -> void:
+	inventory_open = false
+	inventory_center.visible = false
+	_release_mouse()
+
+
+func _release_mouse() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	if palette_open or inventory_open:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	else:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
@@ -186,11 +285,46 @@ func _refresh_palette() -> void:
 		palette_buttons.append(button)
 
 
-func _slot_name(index: int) -> String:
+func _slot_text(index: int) -> String:
 	var item := inventory.item_at(index)
 	if item == Inventory.NO_ITEM:
 		return "empty"
-	return ItemTable.name_of(item)
+	var item_name := ItemTable.name_of(item)
+	if mode == ModeTable.SURVIVAL:
+		return "%s x%d" % [item_name, inventory.count_at(index)]
+	return item_name
+
+
+func _make_slot_button(slot: int, parent: GridContainer) -> Button:
+	var button := Button.new()
+	button.name = "Slot%d" % (slot + 1)
+	button.custom_minimum_size = Vector2(76.0, 30.0)
+	button.pressed.connect(func() -> void: _on_inventory_slot(slot))
+	parent.add_child(button)
+	return button
+
+
+func _refresh_inventory() -> void:
+	for slot in range(inventory_buttons.size()):
+		var button := inventory_buttons[slot]
+		if button == null:
+			continue
+		var chosen := slot < Inventory.HOTBAR_SLOTS and slot == inventory.selected
+		var item := inventory.item_at(slot)
+		var stack_text := "—" if item == Inventory.NO_ITEM else "%s x%d" % [
+			ItemTable.name_of(item), inventory.count_at(slot)]
+		button.text = "%s%d %s" % ["▸ " if chosen else "", slot + 1, stack_text]
+		button.set_meta("selected", chosen)
+
+
+func _on_inventory_slot(slot: int) -> void:
+	if slot < Inventory.HOTBAR_SLOTS:
+		inventory.select(slot)
+	elif inventory.item_at(slot) == Inventory.NO_ITEM:
+		inventory.move(inventory.selected, slot)
+	else:
+		inventory.move(slot, inventory.selected)
+	_refresh_inventory()
 
 
 func _choose(block_id: int) -> void:

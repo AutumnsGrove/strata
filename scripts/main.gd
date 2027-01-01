@@ -6,7 +6,9 @@ extends Node3D
 ## preview and break/place interaction (D74, D75, D80), persists the world's edits on an autosave
 ## timer and on quit (D92), and runs the two dimensions (D107): the active dimension's atmosphere
 ## is applied from its record, and standing in a lit portal carries the player to the other
-## dimension at the same x/z, finding or building a portal there.
+## dimension at the same x/z, finding or building a portal there. S9 (D116) starts the world in
+## the mode its metadata names, with the matching starting inventory, and M switches between
+## creative and survival in the running world.
 
 const PRIME_RADIUS := 2
 ## D47 puts the player at the origin; seed 2's lake is to the south-west, so spawn faces it.
@@ -31,6 +33,10 @@ var booted := false
 var store: WorldStore
 ## The active world's metadata (with its `id`), or {} while the world list is showing.
 var meta: Dictionary = {}
+## The active world's game mode (D116): creative or survival.
+var mode: String = ModeTable.CREATIVE
+## The active world's item stacks, hotbar slots 0–8 and pack 9–35.
+var inventory: Inventory
 var world: World
 var hud: Hud
 var interaction: WorldInteraction
@@ -76,6 +82,17 @@ func _on_world_chosen(chosen: Dictionary) -> void:
 func start_world(chosen: Dictionary) -> void:
 	_close_world()
 	meta = chosen
+	mode = ModeTable.CREATIVE
+	var chosen_mode := str(meta.get("mode", ModeTable.CREATIVE))
+	if ModeTable.has(chosen_mode):
+		mode = chosen_mode
+	meta["mode"] = mode
+	if meta.has("inventory"):
+		inventory = Inventory.from_dict(meta.get("inventory"))
+	elif mode == ModeTable.CREATIVE:
+		inventory = Inventory.creative_default()
+	else:
+		inventory = Inventory.new()
 	world = World.new()
 	world.name = "World"
 	world.setup(int(meta.get("seed", 0)))
@@ -95,16 +112,20 @@ func start_world(chosen: Dictionary) -> void:
 		player.yaw = SPAWN_YAW
 		player.look(Vector2.ZERO)
 		player.water_probe = _water_block_at
+		player.set_can_fly(mode == ModeTable.CREATIVE)
 		world.prime(player.position, PRIME_RADIUS)
 	else:
 		world.prime(Vector3.ZERO, PRIME_RADIUS)
 	hud = Hud.new()
 	hud.name = "Hud"
+	hud.inventory = inventory
+	hud.mode = mode
 	add_child(hud)
 	interaction = WorldInteraction.new()
 	interaction.name = "Interaction"
 	interaction.world = world
 	interaction.inventory = hud.inventory
+	interaction.mode = mode
 	if player != null:
 		interaction.camera = player.camera
 		interaction.body = player
@@ -170,6 +191,7 @@ func _close_world() -> void:
 	if tint != null:
 		tint.visible = false
 	meta = {}
+	inventory = null
 	dirty = false
 	autosave_elapsed = 0.0
 	portal_armed = true
@@ -191,6 +213,36 @@ func _process(delta: float) -> void:
 		autosave_elapsed += delta
 		if autosave_elapsed >= AUTOSAVE_SECONDS:
 			save_world()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if world == null:
+		return
+	if event.is_action_pressed("toggle_mode"):
+		if toggle_mode():
+			get_viewport().set_input_as_handled()
+
+
+## Switch the running world's mode (D116). Refused when no world is running, the mode is unknown
+## or it is already the active one. Survival turns flying off; the interaction and HUD follow.
+func set_mode(new_mode: String) -> bool:
+	if world == null or not ModeTable.has(new_mode) or mode == new_mode:
+		return false
+	mode = new_mode
+	meta["mode"] = mode
+	var player := get_node_or_null("Player") as Player
+	if player != null:
+		player.set_can_fly(mode == ModeTable.CREATIVE)
+	if interaction != null:
+		interaction.mode = mode
+	if hud != null:
+		hud.set_mode(mode)
+	return true
+
+
+## Flip creative <-> survival (M in the running world).
+func toggle_mode() -> bool:
+	return set_mode(ModeTable.other(mode))
 
 
 ## Step through a lit portal the player is standing in (D107): arrive at the same x/z in the other

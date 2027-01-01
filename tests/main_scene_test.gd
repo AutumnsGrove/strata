@@ -144,6 +144,36 @@ func _run() -> void:
 		_check("the placed block is the selected grass",
 			stream_world.get_block(0, surface, 0) == BlockTable.GRASS)
 
+	# S9: the mode starts from the world's metadata and switches live (D116).
+	_check("the world starts in creative", main.mode == ModeTable.CREATIVE, main.mode)
+	_check("the hud names the mode", hud != null and hud.mode_label != null
+		and hud.mode_label.text == "Creative")
+	_check("the player may fly in creative", player.can_fly)
+	_check("an unknown mode is refused", not main.set_mode("adventure")
+		and main.mode == ModeTable.CREATIVE)
+	_check("the toggle_mode action is mapped", InputMap.has_action("toggle_mode"))
+	_check("switching to the current mode changes nothing", not main.set_mode(ModeTable.CREATIVE))
+	player.toggle_fly()
+	_check("the player can be flying before the switch", player.flying)
+	_check("toggling the mode enters survival", main.toggle_mode()
+		and main.mode == ModeTable.SURVIVAL, main.mode)
+	_check("the world's metadata follows the mode", main.meta.get("mode") == "survival",
+		str(main.meta.get("mode")))
+	_check("the hud follows the mode", hud != null and hud.mode_label != null
+		and hud.mode_label.text == "Survival")
+	_check("the interaction follows the mode", interaction != null
+		and interaction.mode == ModeTable.SURVIVAL)
+	_check("flying is turned off in survival", not player.can_fly and not player.flying)
+	_check("toggling back returns to creative", main.toggle_mode()
+		and main.mode == ModeTable.CREATIVE and player.can_fly
+		and interaction.mode == ModeTable.CREATIVE)
+	var mode_event := InputEventAction.new()
+	mode_event.action = "toggle_mode"
+	mode_event.pressed = true
+	main._unhandled_input(mode_event)
+	_check("the toggle_mode event switches the mode", main.mode == ModeTable.SURVIVAL)
+	main.toggle_mode()
+
 	# The held-item preview hangs off the player camera and follows the hotbar.
 	var held := player.get_node_or_null("CameraPivot/SpringArm/Camera/HeldItem") as HeldItem
 	_check("the scene has a held-item preview", held != null)
@@ -327,6 +357,28 @@ func _run() -> void:
 			main.world_list.row_labels[0].text.find("Test World") >= 0
 			and main.world_list.row_labels[0].text.find("2") >= 0,
 			main.world_list.row_labels[0].text)
+
+	# S9: a survival world starts empty and on foot (D116).
+	if main.world_list != null and main.world_list.row_labels.size() == 1:
+		var survival_meta: Dictionary = main.store.create({"name": "Survival Test", "seed": 2,
+			"terrain": "hills", "mode": "survival", "keep_inventory": false})
+		main.start_world(survival_meta)
+		await process_frame
+		await process_frame
+		_check("a survival world starts in survival", main.mode == ModeTable.SURVIVAL)
+		_check("a survival world starts with an empty inventory",
+			main.inventory != null and main.inventory.selected_item() == 0
+			and main.inventory.total_of(BlockTable.GRASS) == 0)
+		var survival_player := main.get_node_or_null("Player") as Player
+		_check("a survival player cannot fly",
+			survival_player != null and not survival_player.can_fly)
+		_check("a survival hud names the mode", main.hud != null and main.hud.mode_label != null
+			and main.hud.mode_label.text == "Survival")
+		_check("a survival hud is wired to the inventory",
+			main.hud != null and main.hud.inventory == main.inventory)
+		main.show_world_list()
+		await process_frame
+		main.store.delete("survival-test")
 
 	# Saving the window geometry on close round-trips through the injected settings path.
 	main.call("save_window_settings")
