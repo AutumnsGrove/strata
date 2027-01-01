@@ -26,6 +26,8 @@ const WATER_TICK_SECONDS := 0.2
 @export var seed: int = 0
 @export var view_distance: int = 8
 @export var load_budget_ms: float = 6.0
+## D124: chunks this close to the player carry collision; nothing further out can be touched.
+@export var collision_distance: int = 4
 
 var dimension_id: String = DimensionTable.OVERWORLD
 ## One data and one water simulation per dimension id (D107); `data` and `water` point at the
@@ -42,6 +44,8 @@ var _view_set: Dictionary = {}
 var _data_set: Dictionary = {}
 var _building_pos := Vector2i(999999, 999999)
 var _building_view: ChunkView
+## Built views waiting for collision shapes, nearest first (D124).
+var _solidify: Array[ChunkView] = []
 
 
 func _ready() -> void:
@@ -85,6 +89,7 @@ func _teardown_views() -> void:
 	views.clear()
 	_cancel_building()
 	pending.clear()
+	_solidify.clear()
 	center = Vector2i(999999, 999999)
 	_view_set.clear()
 	_data_set.clear()
@@ -178,6 +183,9 @@ func prime(position: Vector3, radius: int = 2) -> void:
 		if not views.has(position_chunk):
 			_build_view(position_chunk)
 		pending.erase(position_chunk)
+		var view := view_at(position_chunk)
+		while view != null and view.build_step(0):
+			pass
 
 
 ## Finish every queued load synchronously (tests and captures; the game streams in `_process`).
@@ -191,7 +199,7 @@ func _process(delta: float) -> void:
 		if water != null and water.pending_count() > 0 and delta > 0.0:
 			_tick_water_from(delta)
 		return
-	if _building_view != null or not pending.is_empty():
+	if _building_view != null or not pending.is_empty() or not _solidify.is_empty():
 		_stream_with_budget()
 	if water != null and water.pending_count() > 0 and delta > 0.0:
 		_tick_water_from(delta)
@@ -200,17 +208,24 @@ func _process(delta: float) -> void:
 func _stream_with_budget() -> void:
 	var started := Time.get_ticks_usec()
 	var budget := int(load_budget_ms * 1000.0)
+	var span := Perf.begin()
 	while true:
 		var remaining := budget - (Time.get_ticks_usec() - started)
 		if remaining <= 0:
 			break
 		if not _step(remaining):
 			break
+	Perf.end(&"stream", span)
 
 
 ## Take one streaming step within `budget_usec`: finish a section of the view being built, start
 ## one ready view, or generate one missing data chunk. 0 builds exactly one unit of work.
 func _step(budget_usec: int = 0) -> bool:
+	# Ground you are about to stand on comes before anything new to look at.
+	if not _solidify.is_empty():
+		if not _solidify[0].build_step(budget_usec):
+			_solidify.pop_front()
+		return true
 	if _building_view != null:
 		if not _building_view.build_step(budget_usec):
 			views[_building_pos] = _building_view
@@ -228,6 +243,7 @@ func _step(budget_usec: int = 0) -> bool:
 
 
 func _refresh() -> void:
+	var started := Perf.begin()
 	var radius := view_distance
 	_view_set.clear()
 	for offset in _circle(radius):
@@ -246,6 +262,7 @@ func _refresh() -> void:
 			views.erase(position_chunk)
 	if _building_view != null and not _view_set.has(_building_pos):
 		_cancel_building()
+	_refresh_collision()
 	for position_chunk in data.chunks.keys():
 		if not _data_set.has(position_chunk):
 			data.unload_chunk(position_chunk)
@@ -262,6 +279,27 @@ func _refresh() -> void:
 		if a.x != b.x:
 			return a.x < b.x
 		return a.y < b.y)
+	Perf.end(&"refresh", started)
+
+
+## Give and take collision after a move, and queue the views that now need shapes.
+func _refresh_collision() -> void:
+	_solidify.clear()
+	var near: Array[Vector2i] = []
+	for position_chunk: Vector2i in views:
+		var view: ChunkView = views[position_chunk]
+		view.set_collides(_collides(position_chunk))
+		if view.is_building():
+			near.append(position_chunk)
+	near.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return _distance(a) < _distance(b))
+	for position_chunk in near:
+		_solidify.append(views[position_chunk])
+	if _building_view != null:
+		_building_view.set_collides(_collides(_building_pos))
+
+
+func _collides(position_chunk: Vector2i) -> bool:
+	return _distance(position_chunk) <= collision_distance * collision_distance
 
 
 ## The offsets inside a circle of `radius` chunks, including the centre.
@@ -304,6 +342,7 @@ func _data_ready(position_chunk: Vector2i) -> bool:
 func _build_view(position_chunk: Vector2i) -> void:
 	var view := ChunkView.new()
 	view.name = "Chunk_%d_%d" % [position_chunk.x, position_chunk.y]
+	view.collides = _collides(position_chunk)
 	view.show_chunk(data.chunk_at(position_chunk), data)
 	add_child(view)
 	views[position_chunk] = view
@@ -313,6 +352,7 @@ func _start_view(position_chunk: Vector2i) -> void:
 	var view := ChunkView.new()
 	view.name = "Chunk_%d_%d" % [position_chunk.x, position_chunk.y]
 	view.build_on_ready = false
+	view.collides = _collides(position_chunk)
 	view.show_chunk(data.chunk_at(position_chunk), data)
 	add_child(view)
 	view.begin_build()
@@ -381,8 +421,10 @@ func _tick_water_from(delta: float) -> void:
 func tick_water() -> bool:
 	if water == null:
 		return false
+	var started := Perf.begin()
 	var changed := water.step()
 	if changed.is_empty():
+		Perf.end(&"water", started)
 		return false
 	var sections := {}
 	for cell in changed:
@@ -393,6 +435,7 @@ func tick_water() -> bool:
 			view.rebuild_section(key.z)
 	for cell in changed:
 		block_changed.emit(cell.x, cell.y, cell.z, data.get_block(cell.x, cell.y, cell.z))
+	Perf.end(&"water", started)
 	return true
 
 

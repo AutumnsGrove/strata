@@ -150,6 +150,7 @@ static func _render_mesh(surfaces: Array, materials: Dictionary) -> ArrayMesh:
 
 
 static func _add_surface(mesh: ArrayMesh, material: Material, builder: SurfaceBuilder) -> void:
+	var started := Perf.begin()
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = builder.vertices
@@ -159,6 +160,7 @@ static func _add_surface(mesh: ArrayMesh, material: Material, builder: SurfaceBu
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	if material != null:
 		mesh.surface_set_material(mesh.get_surface_count() - 1, material)
+	Perf.end(&"upload", started)
 
 
 ## Walk the section once. Returns {"render": Array of SurfaceBuilder or null per tile,
@@ -167,6 +169,7 @@ static func _add_surface(mesh: ArrayMesh, material: Material, builder: SurfaceBu
 static func _walk(section: Section, block_at: Callable, want_render: bool,
 		want_collision: bool) -> Dictionary:
 	_ensure_tables()
+	var started := Perf.begin()
 	var render: Array = []
 	render.resize(_tile_names.size())
 	var collision_holder: Array = [null]
@@ -225,6 +228,7 @@ static func _walk(section: Section, block_at: Callable, want_render: bool,
 				neighbour = blocks[index - 1] if x > 0 else _outside(accessor, block_at, -1, y, z)
 				_face(want_render, want_collision, solid_block, id, BlockTable.SIDE, Vector3(-1, 0, 0),
 					_west_corners, origin, neighbour, render, collision_holder)
+	Perf.end(&"mesh", started)
 	return {"render": render, "collision": collision_holder[0]}
 
 

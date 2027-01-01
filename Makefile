@@ -2,9 +2,11 @@
 GODOT ?= godot
 GDA ?= gda
 TEST_TIMEOUT ?= 60
+DISTANCE ?= 8
+BENCH_TIMEOUT ?= 420
 MAIN_SCENE := res://scenes/main.tscn
 
-.PHONY: check check-fast test validate guard run gitleaks textures icon import
+.PHONY: check check-fast test validate guard run gitleaks textures icon import bench
 
 check: test guard ## everything CI requires
 check-fast: check ## the pre-commit hook alias
@@ -37,6 +39,9 @@ textures:
 
 icon: ## macOS only: redraw the app icon
 	PYTHONDONTWRITEBYTECODE=1 python3 tools/make_icon.py
+
+bench: import ## windowed performance benchmark (D123); DISTANCE=8
+	timeout $(BENCH_TIMEOUT) $(GODOT) --path . --script res://tools/bench.gd -- --distance=$(DISTANCE)
 
 run:
 	$(GODOT) --path .

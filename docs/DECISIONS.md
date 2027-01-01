@@ -1254,3 +1254,51 @@ mouse sensitivity vary with window size (about 0.67× at 1920×1080, 0.5× at 25
   size.
 - **Test:** `player_test` feeds a motion event whose `relative` (100) and `screen_relative` (150)
   differ and asserts the yaw follows the screen delta, plus an empty-motion no-op.
+
+## D123 — Performance baseline and benchmark harness
+
+**2027-01-01.** D121's first step. `make bench DISTANCE=n` drives the real main scene windowed
+through fill, stand, walk (5 m/s) and fly (30 m/s, y=110) on seed 2, and reports frame
+percentiles, phase timers (`Perf`), the worst frame's breakdown and render counters.
+
+Baseline on the M2, Godot 4.7.2, 1280×720, `load_budget_ms` 6, window focused:
+
+| radius | fill | stand fps / p99 ms | walk fps / p99 ms | fly: views not yet built | static MB |
+|---|---|---|---|---|---|
+| 8 | 13.0 s | 60 / 18.4 | 56.9 / 47.2 | 113 | 149 |
+| 16 | 53.5 s | 60 / 17.8 | 59.5 / 28.7 | 418 | 426 |
+| 32 | over 180 s (2,409 of 3,209) | 39 / 47.5 | 38 / 54.4 | 1,415 | 1,158 |
+
+Per unit: generation 5.7 ms a chunk, meshing 9 ms a section, collision shape 6 ms a section. The
+worst frames are a single section's mesh, up to 60 ms. Standing at 32 was still streaming.
+
+Reading the numbers:
+
+- **A focused window is held at 60 fps** even with vsync disabled, so at 8 and 16 the standing
+  frame rate shows no headroom. Use phase costs and fill time there.
+- **An unfocused window reads differently** (standing 104–145 fps). The bench counts unfocused
+  frames and says so; do not compare such a run.
+- **GPU render time reads 0** on this Metal build, so GPU cost is not measured yet.
+- **Noise:** two radius 8 runs agreed within about 2% on fill and walk p99.
+
+## D124 — Only chunks near the player carry collision
+
+**2027-01-01.** A view builds collision shapes only within `World.collision_distance` (4 chunks) of
+the player. It gains them as it comes near and drops them when left behind; `prime` gives them at
+once. Only the body and the camera arm use physics, and block targeting reads voxel data.
+
+Measured against D123, same machine and path:
+
+| radius | fill s | walk p99 ms | static MB | fly: views not yet built |
+|---|---|---|---|---|
+| 8 | 13.0 → 10.8 | 47.2 → 43.1 | 149 → 110 | 113 → 126 |
+| 16 | 53.5 → 46.0 | 28.7 → 26.2 | 426 → 218 | 418 → 512 |
+| 32 | 2,409 → 2,902 views in 180 s | 54.4 → 51.1 | 1,158 → 595 | 1,415 → 1,325 |
+
+- **Kept, with a known cost:** fast flight at 8 and 16 falls further behind, because a chunk built
+  outside the ring needs a second walk over its blocks when it comes in. Meshing off the main
+  thread is the next step and should absorb it.
+- **A ring of 2 was tried and dropped:** fill and walk matched 4, flight was mixed (145 unbuilt at
+  radius 8, 463 at 16), and it leaves less solid ground.
+- **Unfocused frames:** the radius 8 fill (118 frames) and radius 32 standing (75) phases of the
+  ring 4 run were flagged. The radius 8 fill figure is therefore indicative only.

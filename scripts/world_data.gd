@@ -56,8 +56,10 @@ func has_chunk(position: Vector2i) -> bool:
 ## replaying any recorded edits for it.
 func chunk_at(position: Vector2i) -> Chunk:
 	if not chunks.has(position):
+		var started := Perf.begin()
 		var chunk: Chunk = gen.generate_chunk(position)
 		_apply_edits(chunk, position)
+		Perf.end(&"gen", started)
 		chunks[position] = chunk
 		chunk_generated.emit(position)
 	return chunks[position]
