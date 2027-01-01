@@ -1,12 +1,14 @@
 class_name WorldInteraction
 extends Node
 
-## S3/S7: break and place blocks by raycast (D72, D74), and ignite portal frames (D107). The
+## S3/S7/S9: break and place blocks by raycast (D72, D74), and ignite portal frames (D107). The
 ## camera aims, `VoxelRaycast` finds the target, left click breaks it and right click puts the
-## hotbar's selected block into the empty cell in front of the hit face. Right-clicking inside a
+## selected hotbar block into the empty cell in front of the hit face. Right-clicking inside a
 ## valid portal frame while holding dark brick or dark metal ignites it instead of placing the
 ## block. Breaking a frame block (or a portal block) puts that portal out. A block is never placed
-## inside the player's own space, and the empty hotbar slot (air) places nothing.
+## inside the player's own space, and the empty hotbar slot (air) places nothing. In survival
+## (D116) breaking adds the block's item to the inventory and placing spends one from the selected
+## stack; igniting a frame spends nothing.
 
 const BODY_HALF_WIDTH := 0.3
 const BODY_HEIGHT := 1.8
@@ -16,6 +18,8 @@ const BODY_HEIGHT := 1.8
 var world: World
 var camera: Camera3D
 var inventory: Inventory
+## The active game mode (D116); creative places without spending and drops nothing on breaking.
+var mode: String = ModeTable.CREATIVE
 ## The player node whose space is kept clear when placing (optional).
 var body: Node3D
 
@@ -53,6 +57,8 @@ func break_targeted() -> bool:
 		return false
 	for cell in Portal.sweep(world.data, block, was_id):
 		world.set_block(cell.x, cell.y, cell.z, BlockTable.AIR)
+	if mode == ModeTable.SURVIVAL and inventory != null and ItemTable.has(was_id):
+		inventory.add(was_id, 1)
 	return true
 
 
@@ -86,6 +92,13 @@ func place_selected() -> bool:
 		return false
 	var block_id := inventory.selected_block()
 	if ignite_with(block_id):
+		return true
+	if mode == ModeTable.SURVIVAL:
+		if block_id == BlockTable.AIR or inventory.selected_count() <= 0:
+			return false
+		if not place_targeted(block_id):
+			return false
+		inventory.consume_selected(1)
 		return true
 	return place_targeted(block_id)
 

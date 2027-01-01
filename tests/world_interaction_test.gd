@@ -163,6 +163,78 @@ func _run() -> void:
 	_check("an interaction with no world targets nothing", bare.target().is_empty())
 	bare.free()
 
+	# S9 survival (D116): breaking adds the block's item, placing spends it from the selected stack
+	# and refuses when the stack is empty, and igniting a frame spends nothing.
+	var survival := Inventory.new()
+	interaction.inventory = survival
+	interaction.mode = ModeTable.SURVIVAL
+	camera.position = Vector3(8.5, float(surface + 4), 8.5)
+	camera.rotation = Vector3(-PI * 0.5, 0.0, 0.0)
+	world.set_block(8, surface, 8, BlockTable.GRASS)
+	await process_frame
+	_check("survival with an empty inventory places nothing", not interaction.place_selected())
+	_check("the cell above stays air", world.get_block(8, surface + 1, 8) == BlockTable.AIR)
+	_check("breaking in survival drops the block's item", interaction.break_targeted()
+		and survival.total_of(BlockTable.GRASS) == 1,
+		"grass %d" % survival.total_of(BlockTable.GRASS))
+	_check("the broken block is gone", world.get_block(8, surface, 8) == BlockTable.AIR)
+	survival.select(0)
+	_check("the dropped item lands in the first slot", survival.selected_item() == BlockTable.GRASS)
+	_check("placing in survival puts the block back", interaction.place_selected()
+		and world.get_block(8, surface, 8) == BlockTable.GRASS)
+	_check("placing spends one from the stack", survival.total_of(BlockTable.GRASS) == 0,
+		"grass %d" % survival.total_of(BlockTable.GRASS))
+	_check("an emptied stack places nothing more", not interaction.place_selected()
+		and world.get_block(8, surface + 1, 8) == BlockTable.AIR)
+
+	# A bigger stack spends one per placement.
+	survival.add(BlockTable.DIRT, 3)
+	var dirt_slot := -1
+	for index in Inventory.HOTBAR_SLOTS:
+		if survival.item_at(index) == BlockTable.DIRT:
+			dirt_slot = index
+	_check("a survival stack sits in the hotbar", dirt_slot >= 0)
+	if dirt_slot >= 0:
+		survival.select(dirt_slot)
+		_check("placing dirt spends one of three",
+			interaction.place_selected() and survival.count_at(dirt_slot) == 2
+			and world.get_block(8, surface + 1, 8) == BlockTable.DIRT,
+			"left %d" % survival.count_at(dirt_slot))
+
+	# Igniting a frame in survival spends nothing.
+	var survival_frame_x := 20
+	var survival_frame_z := 12
+	for row in range(-1, 4):
+		for col in range(-1, 3):
+			if row == -1 or row == 3 or col == -1 or col == 2:
+				world.set_block(survival_frame_x + col, 90 + row, survival_frame_z,
+					BlockTable.DARK_BRICK)
+	var burning := Inventory.new()
+	burning.add(BlockTable.DARK_BRICK, 1)
+	interaction.inventory = burning
+	camera.position = Vector3(float(survival_frame_x) + 1.5, 94.5, float(survival_frame_z) + 3.5)
+	camera.look_at(Vector3(float(survival_frame_x) + 1.5, 90.5, float(survival_frame_z) + 0.5),
+		Vector3.UP)
+	await process_frame
+	_check("igniting a frame in survival succeeds", interaction.place_selected())
+	_check("igniting spends none of the frame block", burning.total_of(BlockTable.DARK_BRICK) == 1,
+		"brick %d" % burning.total_of(BlockTable.DARK_BRICK))
+	_check("the frame's opening is lit",
+		world.get_block(survival_frame_x + 1, 90, survival_frame_z) == BlockTable.PORTAL)
+
+	# Creative stays infinite: an empty inventory still places the selected block.
+	interaction.mode = ModeTable.CREATIVE
+	var creative := Inventory.new()
+	creative.assign(BlockTable.STONE)
+	interaction.inventory = creative
+	camera.position = Vector3(8.5, float(surface + 4), 8.5)
+	camera.rotation = Vector3(-PI * 0.5, 0.0, 0.0)
+	world.set_block(8, surface + 1, 8, BlockTable.AIR)
+	await process_frame
+	_check("creative places without spending", interaction.place_selected()
+		and world.get_block(8, surface + 1, 8) == BlockTable.STONE
+		and creative.count_at(0) == 1)
+
 	interaction.queue_free()
 	no_camera.queue_free()
 	body.queue_free()
