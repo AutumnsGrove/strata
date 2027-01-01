@@ -38,6 +38,7 @@ make validate       # gda static validate + preflight of the main scene (local t
 make check          # test + guard: what the hook, CI and a push require
 make check-fast     # alias of check, what .githooks/pre-commit runs
 make gitleaks       # local secret scan
+make bench DISTANCE=8  # windowed performance benchmark (D123); keep its window in front
 make textures       # bake textures/**/*.txt to PNG (checked by make guard)
 godot -e --path .   # open the editor
 ```
@@ -47,4 +48,6 @@ repo). `gda` commands need `GDA_GODOT=/opt/homebrew/bin/godot` or the MCP enviro
 
 ## Traps already paid for
 
-- None yet. Add one here with its date when a mistake costs a real afternoon, and keep the old entries.
+- **2027-01-01 — benchmark with the window in front.** An unfocused window reports different frame
+  rates (standing 104–145 fps against a focused 60), so a first baseline had to be thrown away.
+  `tools/bench.gd` prints `UNFOCUSED` for a phase that lost focus; do not compare such a phase.
