@@ -3,9 +3,9 @@ extends CanvasLayer
 
 ## S4: the D28 world list screen (D87, D91). Saved worlds on the left with Load and Delete, and a
 ## New world form on the right: name, seed (blank picks a random one), terrain style, mode and keep
-## inventory. Options that wait for later rungs — the cliffs & floating islands terrain style
-## (D18) and survival mode (D8) — are listed disabled rather than faked. Choosing or creating a
-## world emits `world_chosen` with its metadata.
+## inventory. S9 (D116) turns survival on as a real choice; the cliffs & floating islands terrain
+## style (D18) is still listed disabled rather than faked. Choosing or creating a world emits
+## `world_chosen` with its metadata.
 
 signal world_chosen(meta: Dictionary)
 
@@ -138,9 +138,9 @@ func _build() -> void:
 	form.add_child(_small_label("Mode"))
 	mode_option = OptionButton.new()
 	mode_option.name = "Mode"
-	mode_option.add_item("Creative", 0)
-	mode_option.add_item("Survival (later)", 1)
-	mode_option.set_item_disabled(1, true)
+	for id in ModeTable.ids():
+		mode_option.add_item(ModeTable.name_of(id))
+		mode_option.set_item_metadata(mode_option.item_count - 1, id)
 	form.add_child(mode_option)
 
 	keep_inventory_check = CheckBox.new()
@@ -194,7 +194,8 @@ func _refresh() -> void:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
 		var label := Label.new()
-		label.text = "%s — seed %d, %s" % [meta["name"], meta["seed"], meta["mode"]]
+		label.text = "%s — seed %d, %s" % [meta["name"], meta["seed"],
+			ModeTable.name_of(str(meta["mode"]))]
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(label)
 		var load_button := Button.new()
@@ -246,11 +247,14 @@ func _on_create() -> void:
 	else:
 		_show_error("The seed must be a whole number.")
 		return
+	var chosen_mode := ModeTable.CREATIVE
+	if mode_option.selected >= 0:
+		chosen_mode = str(mode_option.get_item_metadata(mode_option.selected))
 	var meta := store.create({
 		"name": world_name,
 		"seed": seed,
 		"terrain": "hills",
-		"mode": "creative",
+		"mode": chosen_mode,
 		"keep_inventory": keep_inventory_check.button_pressed,
 	})
 	if meta.is_empty():

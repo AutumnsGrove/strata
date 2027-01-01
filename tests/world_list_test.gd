@@ -56,8 +56,9 @@ func _run() -> void:
 	_check("the cliff terrain style is shown as later",
 		list.terrain_option.item_count == 2 and list.terrain_option.is_item_disabled(1))
 	_check("the mode offers creative first", list.mode_option.get_item_text(0) == "Creative")
-	_check("survival is shown as later",
-		list.mode_option.item_count == 2 and list.mode_option.is_item_disabled(1))
+	_check("the mode offers survival as a real choice",
+		list.mode_option.item_count == 2 and not list.mode_option.is_item_disabled(1)
+		and list.mode_option.get_item_text(1) == "Survival")
 
 	# Load a world.
 	list.load_buttons[0].pressed.emit()
@@ -86,6 +87,21 @@ func _run() -> void:
 	_check("keep inventory is stored when ticked", _chosen[2].get("keep_inventory") == true)
 	list.keep_inventory_check.button_pressed = false
 
+	# S9: survival is a real mode choice (D116).
+	list.mode_option.select(1)
+	list.name_field.text = "Hard Times"
+	list.seed_field.text = "7"
+	list.create_button.pressed.emit()
+	_check("survival can be chosen when creating a world", _chosen.size() == 4
+		and _chosen[3].get("mode") == "survival",
+		str(_chosen[3]) if _chosen.size() > 3 else "")
+	var shows_survival := false
+	for row_label in list.row_labels:
+		if row_label.text.find("Survival") >= 0:
+			shows_survival = true
+	_check("a survival world is listed with its mode", shows_survival)
+	list.mode_option.select(0)
+
 	# Bad input is refused with a message and emits nothing.
 	var before := _chosen.size()
 	list.name_field.text = "   "
@@ -99,14 +115,14 @@ func _run() -> void:
 	list.create_button.pressed.emit()
 	_check("a non-numeric seed is refused with a message", _chosen.size() == before
 		and list.error_label.text.find("seed") >= 0, list.error_label.text)
-	_check("refused input creates no world", store.list().size() == 4,
+	_check("refused input creates no world", store.list().size() == 5,
 		"got %d" % store.list().size())
 
 	# Delete a world.
 	var rows_before := list.load_buttons.size()
 	var doomed: Dictionary = store.list()[0]
 	list.delete_buttons[0].pressed.emit()
-	_check("deleting a row removes the world from disk", store.list().size() == 3,
+	_check("deleting a row removes the world from disk", store.list().size() == 4,
 		"got %d" % store.list().size())
 	_check("deleting a row removes it from the list", list.load_buttons.size() == rows_before - 1)
 	_check("the deleted world is gone", store.load_meta(str(doomed["id"])).is_empty())
