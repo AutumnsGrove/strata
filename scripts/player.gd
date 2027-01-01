@@ -8,7 +8,9 @@ extends CharacterBody3D
 
 @export var walk_speed: float = 5.0
 @export var fly_speed: float = 10.0
-@export var jump_velocity: float = 5.5
+## S9/D118: a jump clears a one-block step (apex ≈ 1.28 blocks), as Minecraft's does; at 5.5 the
+## apex was 0.84 blocks and a single block was impossible to jump onto.
+@export var jump_velocity: float = 6.8
 @export var gravity: float = 18.0
 @export var mouse_sensitivity: float = 0.0025
 @export var pitch_limit: float = 1.55
@@ -31,6 +33,8 @@ var yaw: float = 0.0
 var pitch: float = 0.0
 var third_person: bool = false
 var flying: bool = false
+## False in survival, where flying is not allowed (D116).
+var can_fly: bool = true
 ## Called with (x, y, z) to read the active dimension's block id; left invalid outside a world.
 var water_probe: Callable = Callable()
 var swimming: bool = false
@@ -45,7 +49,7 @@ func _ready() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		look((event as InputEventMouseMotion).relative)
+		look_motion(event as InputEventMouseMotion)
 	elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed \
 			and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -53,8 +57,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		toggle_view()
 	elif event.is_action_pressed("toggle_fly"):
 		toggle_fly()
-	elif event.is_action_pressed("ui_cancel"):
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
 func _physics_process(delta: float) -> void:
@@ -101,6 +103,12 @@ func _in_water(at: Vector3) -> bool:
 	return BlockTable.is_water(id)
 
 
+## Turn the view by a mouse-motion event: its raw screen delta, not the stretch-scaled `relative`
+## (D120, D122), so mouse-look sensitivity stays the same at every window size.
+func look_motion(event: InputEventMouseMotion) -> void:
+	look(event.screen_relative)
+
+
 ## Turn the view by a mouse delta in pixels. Yaw wraps; pitch clamps inside pitch_limit.
 func look(relative: Vector2) -> void:
 	yaw = wrapf(yaw - relative.x * mouse_sensitivity, -PI, PI)
@@ -123,9 +131,18 @@ func toggle_view() -> void:
 
 
 func toggle_fly() -> void:
+	if not can_fly:
+		return
 	flying = not flying
 	if flying:
 		velocity.y = 0.0
+
+
+## Allow or forbid flying (D116): forbidding it turns a flying player back on foot.
+func set_can_fly(value: bool) -> void:
+	can_fly = value
+	if not can_fly:
+		flying = false
 
 
 func _apply_view_mode() -> void:

@@ -90,6 +90,20 @@ func _run() -> void:
 	player._unhandled_input(fly_event)
 	_check("the toggle_fly event turns flying off", not player.flying)
 
+	# S9: survival forbids flying (D116).
+	player.toggle_fly()
+	_check("flying is on before it is forbidden", player.flying)
+	player.set_can_fly(false)
+	_check("forbidding flying while flying turns it off", not player.flying)
+	player._unhandled_input(fly_event)
+	_check("the toggle_fly event is ignored while flying is forbidden", not player.flying)
+	player.toggle_fly()
+	_check("toggle_fly is ignored while flying is forbidden", not player.flying)
+	player.set_can_fly(true)
+	player.toggle_fly()
+	_check("flying works again once it is allowed", player.flying)
+	player.toggle_fly()
+
 	# Mouse look bumps yaw and clamps pitch.
 	player.yaw = 0.0
 	player.pitch = 0.0
@@ -101,6 +115,20 @@ func _run() -> void:
 	player.look(Vector2(0.0, 100000.0))
 	_check("pitch clamps at the bottom", is_equal_approx(player.pitch, -player.pitch_limit),
 		"pitch %f" % player.pitch)
+
+	# S9/D122: mouse look reads the raw screen delta, so the canvas stretch never changes sensitivity.
+	player.yaw = 0.0
+	player.pitch = 0.0
+	var motion := InputEventMouseMotion.new()
+	motion.relative = Vector2(100.0, 0.0)
+	motion.screen_relative = Vector2(150.0, 0.0)
+	player.look_motion(motion)
+	_check("mouse look uses the raw screen delta, not the scaled relative delta",
+		is_equal_approx(player.yaw, -150.0 * player.mouse_sensitivity),
+		"yaw %f" % player.yaw)
+	player.look_motion(InputEventMouseMotion.new())
+	_check("an empty mouse motion leaves the view alone", is_equal_approx(player.yaw,
+		-150.0 * player.mouse_sensitivity))
 
 	# Movement follows yaw.
 	player.yaw = 0.0
@@ -155,6 +183,39 @@ func _run() -> void:
 	await physics_frame
 	Input.action_release("jump")
 	_check("jumping gives upward velocity", walker.velocity.y > 0.0, "vy %f" % walker.velocity.y)
+
+	# S9/D118: a jump clears a one-block step, as Minecraft's does.
+	var apex := walker.jump_velocity * walker.jump_velocity / (2.0 * walker.gravity)
+	_check("a jump reaches above a one-block step", apex > 1.05, "apex %f" % apex)
+	var step_body := StaticBody3D.new()
+	var step_shape := CollisionShape3D.new()
+	var step_box := BoxShape3D.new()
+	step_box.size = Vector3(2.0, 1.0, 4.0)
+	step_shape.shape = step_box
+	step_body.add_child(step_shape)
+	step_body.position = Vector3(2.5, 0.5, 0.0)
+	root.add_child(step_body)
+	await physics_frame
+	for frame in 30:
+		await physics_frame
+	walker.position = Vector3(0.4, 0.05, 0.0)
+	walker.velocity = Vector3.ZERO
+	walker.yaw = 0.0
+	for frame in 5:
+		await physics_frame
+	Input.action_press("move_right")
+	Input.action_press("jump")
+	var stepped := false
+	for frame in 90:
+		await physics_frame
+		if walker.is_on_floor() and walker.position.y >= 0.9 and walker.position.x > 1.4:
+			stepped = true
+			break
+	Input.action_release("move_right")
+	Input.action_release("jump")
+	_check("a jump carries the player onto a one-block step", stepped,
+		"at %s floor %s" % [str(walker.position), str(walker.is_on_floor())])
+	step_body.queue_free()
 	walker.queue_free()
 	floor_body.queue_free()
 	await physics_frame

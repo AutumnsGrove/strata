@@ -128,7 +128,7 @@ func _run() -> void:
 		_check("the interaction is wired to the world", interaction.world == stream_world)
 		_check("the interaction aims through the player camera", interaction.camera == player.camera)
 		_check("the interaction keeps the player's space clear", interaction.body == player)
-		_check("the interaction places the hotbar's block", interaction.hotbar == hud.hotbar)
+		_check("the interaction places the hotbar slot's block", interaction.inventory == hud.inventory)
 		player.pitch = -player.pitch_limit
 		player.look(Vector2.ZERO)
 		var surface := stream_world.data.gen.height_at(0, 0)
@@ -144,15 +144,68 @@ func _run() -> void:
 		_check("the placed block is the selected grass",
 			stream_world.get_block(0, surface, 0) == BlockTable.GRASS)
 
+	# S9: the mode starts from the world's metadata and switches live (D116).
+	_check("the world starts in creative", main.mode == ModeTable.CREATIVE, main.mode)
+	_check("the hud names the mode", hud != null and hud.mode_label != null
+		and hud.mode_label.text == "Creative")
+	_check("the player may fly in creative", player.can_fly)
+	_check("an unknown mode is refused", not main.set_mode("adventure")
+		and main.mode == ModeTable.CREATIVE)
+	_check("the toggle_mode action is mapped", InputMap.has_action("toggle_mode"))
+	_check("switching to the current mode changes nothing", not main.set_mode(ModeTable.CREATIVE))
+	player.toggle_fly()
+	_check("the player can be flying before the switch", player.flying)
+	_check("toggling the mode enters survival", main.toggle_mode()
+		and main.mode == ModeTable.SURVIVAL, main.mode)
+	_check("the world's metadata follows the mode", main.meta.get("mode") == "survival",
+		str(main.meta.get("mode")))
+	_check("the mode is saved into world.json at once",
+		main.store.load_meta("test-world").get("mode") == "survival",
+		str(main.store.load_meta("test-world").get("mode")))
+	_check("the hud follows the mode", hud != null and hud.mode_label != null
+		and hud.mode_label.text == "Survival")
+	_check("the interaction follows the mode", interaction != null
+		and interaction.mode == ModeTable.SURVIVAL)
+	_check("flying is turned off in survival", not player.can_fly and not player.flying)
+	_check("toggling back returns to creative", main.toggle_mode()
+		and main.mode == ModeTable.CREATIVE and player.can_fly
+		and interaction.mode == ModeTable.CREATIVE)
+	var mode_event := InputEventAction.new()
+	mode_event.action = "toggle_mode"
+	mode_event.pressed = true
+	main._unhandled_input(mode_event)
+	_check("the toggle_mode event switches the mode", main.mode == ModeTable.SURVIVAL)
+	main.toggle_mode()
+
+	# S9 (D118): Escape opens the pause screen, pauses the tree, and Back to Game or Escape again
+	# resumes.
+	_check("the world has a hidden pause menu",
+		main.pause_menu != null and not main.pause_menu.is_open)
+	var esc_event := InputEventAction.new()
+	esc_event.action = "ui_cancel"
+	esc_event.pressed = true
+	main._unhandled_input(esc_event)
+	_check("Escape opens the pause menu", main.pause_menu.is_open
+		and main.pause_menu.visible and main.get_tree().paused,
+		"open %s paused %s" % [str(main.pause_menu.is_open), str(main.get_tree().paused)])
+	_check("opening the pause menu again is refused", not main.open_pause())
+	main.pause_menu._unhandled_input(esc_event)
+	_check("Escape again closes the pause menu and unpauses",
+		not main.pause_menu.is_open and not main.get_tree().paused)
+	main._unhandled_input(esc_event)
+	main.pause_menu.resume_button.pressed.emit()
+	_check("Back to Game closes the pause menu and unpauses",
+		not main.pause_menu.is_open and not main.get_tree().paused)
+
 	# The held-item preview hangs off the player camera and follows the hotbar.
 	var held := player.get_node_or_null("CameraPivot/SpringArm/Camera/HeldItem") as HeldItem
 	_check("the scene has a held-item preview", held != null)
 	if held != null and hud != null:
-		_check("the held item is wired to the hotbar", held.hotbar == hud.hotbar)
+		_check("the held item is wired to the inventory", held.inventory == hud.inventory)
 		_check("the held item starts on the grass block",
 			held.mesh_instance != null and held.mesh_instance.mesh != null
 			and held.mesh_instance.visible)
-		hud.hotbar.select(3)
+		hud.inventory.select(3)
 		_check("the held item follows the selection",
 			held.mesh_instance != null and held.mesh_instance.mesh != null)
 		player.toggle_view()
@@ -165,7 +218,7 @@ func _run() -> void:
 		await process_frame
 		_check("the held item returns in first person",
 			held.mesh_instance != null and held.mesh_instance.visible)
-		hud.hotbar.select(0)
+		hud.inventory.select(0)
 
 	# Edits mark the world dirty; the autosave writes them to the world's folder.
 	var surface := stream_world.data.gen.height_at(0, 0)
@@ -184,12 +237,17 @@ func _run() -> void:
 		and not (saved.get("dimensions", {}) as Dictionary).is_empty(), str(saved))
 	_check("the world's metadata is on disk", not main.store.load_meta("test-world").is_empty())
 
-	# Reloading the world from its folder brings the edits back.
+	# Reloading the world from its folder brings the edits and the inventory back (D116).
+	main.inventory.add(BlockTable.MACHINE, 2)
+	_check("saving the world with a new stack succeeds", main.save_world())
 	var saved_meta: Dictionary = main.store.load_meta("test-world")
 	main.start_world(saved_meta)
 	await process_frame
 	await process_frame
 	_check("reloading starts a fresh world", main.world != null and main.world != stream_world)
+	_check("the inventory survives a reload", main.inventory != null
+		and main.inventory.total_of(BlockTable.MACHINE) == 2,
+		"machine %d" % (main.inventory.total_of(BlockTable.MACHINE) if main.inventory != null else -1))
 	if main.world != null:
 		_check("the broken ground is still broken",
 			main.world.get_block(hole_x, hole_surface, 5) == BlockTable.AIR)
@@ -307,8 +365,13 @@ func _run() -> void:
 		var edit_y: int = main.world.data.gen.height_at(6, 6)
 		main.world.set_block(6, edit_y, 6, BlockTable.AIR)
 		_check("an edit in the reloaded world marks it dirty", main.dirty)
-		main.show_world_list()
+		main._unhandled_input(esc_event)
+		_check("Escape opens the pause menu over the reloaded world", main.pause_menu != null
+			and main.pause_menu.is_open and main.get_tree().paused)
+		main.pause_menu.return_button.pressed.emit()
 		await process_frame
+		_check("Save and Return to World List leaves the world and unpauses",
+			main.world == null and main.world_list != null and not main.get_tree().paused)
 		_check("returning to the list saves the edits", not main.dirty)
 		var after_return: Dictionary = main.store.load_edits("test-world")
 		var restored := WorldData.new(2)
@@ -327,6 +390,39 @@ func _run() -> void:
 			main.world_list.row_labels[0].text.find("Test World") >= 0
 			and main.world_list.row_labels[0].text.find("2") >= 0,
 			main.world_list.row_labels[0].text)
+
+	# S9: a survival world starts empty and on foot (D116).
+	if main.world_list != null and main.world_list.row_labels.size() == 1:
+		var survival_meta: Dictionary = main.store.create({"name": "Survival Test", "seed": 2,
+			"terrain": "hills", "mode": "survival", "keep_inventory": false})
+		main.start_world(survival_meta)
+		await process_frame
+		await process_frame
+		_check("a survival world starts in survival", main.mode == ModeTable.SURVIVAL)
+		_check("a survival world starts with an empty inventory",
+			main.inventory != null and main.inventory.selected_item() == 0
+			and main.inventory.total_of(BlockTable.GRASS) == 0)
+		var survival_player := main.get_node_or_null("Player") as Player
+		_check("a survival player cannot fly",
+			survival_player != null and not survival_player.can_fly)
+		_check("a survival hud names the mode", main.hud != null and main.hud.mode_label != null
+			and main.hud.mode_label.text == "Survival")
+		_check("a survival hud is wired to the inventory",
+			main.hud != null and main.hud.inventory == main.inventory)
+		main.inventory.add(BlockTable.DIRT, 4)
+		_check("saving the survival world succeeds", main.save_world())
+		var survival_saved: Dictionary = main.store.load_meta("survival-test")
+		main.start_world(survival_saved)
+		await process_frame
+		_check("a survival world reloads in survival", main.mode == ModeTable.SURVIVAL,
+			main.mode)
+		_check("a survival inventory survives a reload", main.inventory != null
+			and main.inventory.total_of(BlockTable.DIRT) == 4)
+		_check("a reloaded survival player still cannot fly",
+			(main.get_node_or_null("Player") as Player).can_fly == false)
+		main.show_world_list()
+		await process_frame
+		main.store.delete("survival-test")
 
 	# Saving the window geometry on close round-trips through the injected settings path.
 	main.call("save_window_settings")

@@ -6,7 +6,10 @@ extends Node3D
 ## preview and break/place interaction (D74, D75, D80), persists the world's edits on an autosave
 ## timer and on quit (D92), and runs the two dimensions (D107): the active dimension's atmosphere
 ## is applied from its record, and standing in a lit portal carries the player to the other
-## dimension at the same x/z, finding or building a portal there.
+## dimension at the same x/z, finding or building a portal there. S9 (D116) starts the world in
+## the mode its metadata names, with the matching starting inventory, and M switches between
+## creative and survival in the running world. Escape opens the pause screen (D118): Back to
+## Game, Save and Return to World List, or Quit to Desktop.
 
 const PRIME_RADIUS := 2
 ## D47 puts the player at the origin; seed 2's lake is to the south-west, so spawn faces it.
@@ -31,11 +34,16 @@ var booted := false
 var store: WorldStore
 ## The active world's metadata (with its `id`), or {} while the world list is showing.
 var meta: Dictionary = {}
+## The active world's game mode (D116): creative or survival.
+var mode: String = ModeTable.CREATIVE
+## The active world's item stacks, hotbar slots 0–8 and pack 9–35.
+var inventory: Inventory
 var world: World
 var hud: Hud
 var interaction: WorldInteraction
 var held: HeldItem
 var world_list: WorldList
+var pause_menu: PauseMenu
 var dirty := false
 var autosave_elapsed := 0.0
 ## True once the player has been clear of any portal block, so stepping through fires once and
@@ -76,6 +84,18 @@ func _on_world_chosen(chosen: Dictionary) -> void:
 func start_world(chosen: Dictionary) -> void:
 	_close_world()
 	meta = chosen
+	mode = ModeTable.CREATIVE
+	var chosen_mode := str(meta.get("mode", ModeTable.CREATIVE))
+	if ModeTable.has(chosen_mode):
+		mode = chosen_mode
+	meta["mode"] = mode
+	if meta.has("inventory"):
+		inventory = Inventory.from_dict(meta.get("inventory"))
+	elif mode == ModeTable.CREATIVE:
+		inventory = Inventory.creative_default()
+	else:
+		inventory = Inventory.new()
+	inventory.changed.connect(_on_inventory_changed)
 	world = World.new()
 	world.name = "World"
 	world.setup(int(meta.get("seed", 0)))
@@ -95,29 +115,39 @@ func start_world(chosen: Dictionary) -> void:
 		player.yaw = SPAWN_YAW
 		player.look(Vector2.ZERO)
 		player.water_probe = _water_block_at
+		player.set_can_fly(mode == ModeTable.CREATIVE)
 		world.prime(player.position, PRIME_RADIUS)
 	else:
 		world.prime(Vector3.ZERO, PRIME_RADIUS)
 	hud = Hud.new()
 	hud.name = "Hud"
+	hud.inventory = inventory
+	hud.mode = mode
 	add_child(hud)
 	interaction = WorldInteraction.new()
 	interaction.name = "Interaction"
 	interaction.world = world
-	interaction.hotbar = hud.hotbar
+	interaction.inventory = hud.inventory
+	interaction.mode = mode
 	if player != null:
 		interaction.camera = player.camera
 		interaction.body = player
 	add_child(interaction)
 	held = HeldItem.new()
 	held.name = "HeldItem"
-	held.hotbar = hud.hotbar
+	held.inventory = hud.inventory
 	held.player = player
 	if player != null:
 		held.camera = player.camera
 		player.camera.add_child(held)
 	else:
 		add_child(held)
+	pause_menu = PauseMenu.new()
+	pause_menu.name = "PauseMenu"
+	add_child(pause_menu)
+	pause_menu.resume_requested.connect(_on_pause_resume)
+	pause_menu.return_to_list_requested.connect(_on_pause_return)
+	pause_menu.quit_requested.connect(_on_pause_quit)
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	portal_armed = true
@@ -137,7 +167,12 @@ func save_world() -> bool:
 	var id := str(meta.get("id", ""))
 	if id == "":
 		return false
+	meta["mode"] = mode
+	if inventory != null:
+		meta["inventory"] = inventory.to_dict()
 	if not store.save_edits(id, world.all_edits()):
+		return false
+	if not store.save_meta(meta):
 		return false
 	dirty = false
 	autosave_elapsed = 0.0
@@ -145,6 +180,11 @@ func save_world() -> bool:
 
 
 func _close_world() -> void:
+	if pause_menu != null:
+		pause_menu.close()
+		pause_menu.queue_free()
+		pause_menu = null
+	get_tree().paused = false
 	if world_list != null:
 		world_list.queue_free()
 		world_list = null
@@ -170,12 +210,17 @@ func _close_world() -> void:
 	if tint != null:
 		tint.visible = false
 	meta = {}
+	inventory = null
 	dirty = false
 	autosave_elapsed = 0.0
 	portal_armed = true
 
 
 func _on_block_changed(_x: int, _y: int, _z: int, _id: int) -> void:
+	dirty = true
+
+
+func _on_inventory_changed() -> void:
 	dirty = true
 
 
@@ -191,6 +236,67 @@ func _process(delta: float) -> void:
 		autosave_elapsed += delta
 		if autosave_elapsed >= AUTOSAVE_SECONDS:
 			save_world()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if world == null:
+		return
+	if event.is_action_pressed("ui_cancel"):
+		if open_pause():
+			get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("toggle_mode"):
+		if toggle_mode():
+			get_viewport().set_input_as_handled()
+
+
+## Switch the running world's mode (D116). Refused when no world is running, the mode is unknown
+## or it is already the active one. Survival turns flying off; the interaction and HUD follow.
+func set_mode(new_mode: String) -> bool:
+	if world == null or not ModeTable.has(new_mode) or mode == new_mode:
+		return false
+	mode = new_mode
+	meta["mode"] = mode
+	var player := get_node_or_null("Player") as Player
+	if player != null:
+		player.set_can_fly(mode == ModeTable.CREATIVE)
+	if interaction != null:
+		interaction.mode = mode
+	if hud != null:
+		hud.set_mode(mode)
+	if inventory != null:
+		meta["inventory"] = inventory.to_dict()
+	store.save_meta(meta)
+	return true
+
+
+## Flip creative <-> survival (M in the running world).
+func toggle_mode() -> bool:
+	return set_mode(ModeTable.other(mode))
+
+
+## Open the pause screen (Escape in a running world, D118). Refused with no world running or when
+## the menu is already open.
+func open_pause() -> bool:
+	if world == null or pause_menu == null or pause_menu.is_open:
+		return false
+	pause_menu.open()
+	return true
+
+
+func _on_pause_resume() -> void:
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _on_pause_return() -> void:
+	show_world_list()
+
+
+func _on_pause_quit() -> void:
+	save_window_settings()
+	save_world()
+	get_tree().quit()
 
 
 ## Step through a lit portal the player is standing in (D107): arrive at the same x/z in the other

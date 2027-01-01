@@ -4,14 +4,15 @@ extends Node3D
 ## S3: the first-person held-item preview (D78, D80). A miniature 3D block of the selected hotbar
 ## item sits in the lower-right of the view — a real BlockMesh using the same nearest-filtered tile
 ## materials as the world (ChunkView shares them). It follows selection and palette changes through
-## the hotbar's `changed` signal, hides for the empty slot, and hides in third person.
+## the inventory's `changed` signal, hides for an empty slot or non-block item, and hides in
+## third person.
 
 const POSITION := Vector3(0.78, -0.58, -1.1)
 const ROTATION := Vector3(0.32, -1.05, 0.0)
 const SCALE := 0.31
 
 var camera: Camera3D
-var hotbar: Hotbar
+var inventory: Inventory
 var player: Player
 var mesh_instance: MeshInstance3D
 
@@ -24,8 +25,8 @@ func _ready() -> void:
 	mesh_instance.scale = Vector3.ONE * SCALE
 	mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mesh_instance)
-	if hotbar != null:
-		hotbar.changed.connect(refresh)
+	if inventory != null:
+		inventory.changed.connect(refresh)
 	refresh()
 
 
@@ -37,11 +38,11 @@ func _process(_delta: float) -> void:
 func refresh() -> void:
 	if mesh_instance == null:
 		return
-	if hotbar == null:
+	if inventory == null:
 		mesh_instance.mesh = null
 		_update_visibility()
 		return
-	var id := hotbar.selected_block()
+	var id := inventory.selected_block()
 	if id == BlockTable.AIR:
 		mesh_instance.mesh = null
 		_update_visibility()

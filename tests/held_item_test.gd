@@ -17,9 +17,9 @@ func _init() -> void:
 func _run() -> void:
 	var camera := Camera3D.new()
 	root.add_child(camera)
-	var hotbar := Hotbar.new()
+	var inventory := Inventory.creative_default()
 	var held := HeldItem.new()
-	held.hotbar = hotbar
+	held.inventory = inventory
 	camera.add_child(held)
 	await process_frame
 	await process_frame
@@ -42,21 +42,21 @@ func _run() -> void:
 		_surface_names(instance) == ["grass_top", "grass_side", "dirt"],
 		str(_surface_names(instance)))
 
-	hotbar.select(3)
+	inventory.select(3)
 	_check("selecting cobble swaps the held block",
 		_surface_names(instance) == ["cobble", "cobble", "cobble"], str(_surface_names(instance)))
 	_check("the held block uses nearest filtering", _all_nearest(instance))
 	_check("the held item is still visible", instance.visible)
 
-	hotbar.select(2)
-	hotbar.assign(BlockTable.WOOD)
+	inventory.select(2)
+	inventory.assign(BlockTable.WOOD)
 	_check("assigning wood swaps the held block",
 		_surface_names(instance) == ["wood_top", "wood_side", "wood_top"],
 		str(_surface_names(instance)))
 
-	hotbar.select(8)
+	inventory.select(8)
 	_check("the empty slot shows nothing", instance.mesh == null and not instance.visible)
-	hotbar.select(0)
+	inventory.select(0)
 	_check("leaving the empty slot brings the block back",
 		instance.mesh != null and instance.visible)
 
@@ -76,7 +76,7 @@ func _run() -> void:
 	var bare := HeldItem.new()
 	root.add_child(bare)
 	await process_frame
-	_check("a held item with no hotbar shows nothing",
+	_check("a held item with no inventory shows nothing",
 		bare.mesh_instance != null and bare.mesh_instance.mesh == null)
 
 	camera.queue_free()

@@ -1105,3 +1105,152 @@ Two findings from pi-review on PR #8, both fixed with tests:
   `fog_sky_affect` (overworld 0.0, The Dark 1.0), `apply_dimension()` always restores it, and
   the underwater override still sets 1.0 while submerged. `underwater_test` checks the restore on
   surfacing and `dimension_table_test` checks the records own the field.
+
+## D115 — S9 survival scope: inventory and mode switch first; HUD, sound and weather ride along
+
+**2026-12-31.** Autumn answered the S9 gate questions by Q&A.
+
+- **First slice is inventory and the mode switch:** an item-stack inventory in the world, plus the
+  creative/survival mode switch the world metadata already stores.
+- **Item model:** one item table built over the existing blocks — each item has an id, a name, an
+  icon tile and a stack size; every block is also an item, and tools and food are added later as
+  non-block items. No separate item registry from day one.
+- **Rides along inside S9:** the pixel-art HUD (D37), sound effects (D30, D34) and weather (D39)
+  are S9 pieces rather than separate rungs. Music (D31–D33) does not ride along.
+- **Still open:** the order of the slices after the first (hunger and health, crafting and tools,
+  mobs — D22–D25, D36 — are settled in shape but not yet ordered or sliced); settled as each slice
+  starts.
+
+## D116 — The first survival slice: items, a stack inventory and the mode switch
+
+**2026-12-31.** Shape of the S9 first slice (D115), settled before code as usual.
+
+- **Item table over blocks.** `ItemTable` gives every placeable block an item record — id, name,
+  icon tile (the block's top tile), a stack size of 64 and the block it places. Block items keep
+  their block id as the item id; non-block items (tools, food) will start at 100 when they arrive.
+  The creative palette becomes `ItemTable.blocks(query)`.
+- **Inventory.** `Inventory` replaces `Hotbar`: 36 stacks — slots 0–8 are the hotbar, 9–35 the
+  pack — with one selected hotbar slot. `add` fills matching stacks then empty slots, `consume`
+  takes from the selected slot, `move` merges or swaps two slots. A creative world starts with the
+  classic hotbar (the eight earth blocks and an empty slot), count one each; a survival world
+  starts empty. The inventory is the same object across a mode switch; counts only bind in
+  survival, and the palette sets a creative slot to one of the chosen item.
+- **Modes.** `ModeTable` holds `creative` and `survival`. The world list now offers Survival
+  instead of "(later)". `M` toggles the mode in a running world; flying is creative-only (`Player`
+  turns flying off and refuses the toggle when it is not allowed), and the mode is saved into
+  `world.json` at once.
+- **Survival rules this slice.** Breaking a block adds its item to the inventory; placing consumes
+  one of the selected stack (refused when the stack is empty); igniting a portal frame consumes
+  nothing. Creative is unchanged: infinite placement and palette assignment.
+- **HUD.** `E` stays the one screen key: the palette in creative, an inventory panel in survival
+  whose pack slots swap with the selected hotbar slot and whose hotbar slots select. Slot labels
+  show stack counts in survival, and a mode label sits beside the dimension label. The text HUD
+  stays until the pixel-art HUD slice (D37).
+- **Saved state.** `world.json` gains an optional `inventory` record (`selected` plus 36 slots,
+  `null` for empty). Old worlds without it load with their mode's default inventory.
+
+## D117 — The survival inventory panel is drawn Minecraft-style
+
+**2027-01-01.** Autumn saw the first S9 inventory panel — a grey box of text buttons — and asked
+for it to look more like Minecraft's ("i'd prefer if the inventory looked more like minecraft"),
+pointing me at Minecraft's inventory screens.
+
+- **`InventoryPanel`** (`scripts/inventory_panel.gd`) replaces the text-button panel with the
+  classic Java survival shape, at a 2× GUI scale: a light-grey beveled panel (#c6c6c6, white
+  top/left bevels, #555 shadow bevels, dark outline) holding a 9×3 pack grid over a gap and the
+  9-slot hotbar row, each slot an inset dark-grey square with dark top/left and white bottom/right
+  bevels.
+- **Icons and counts:** each filled slot draws the item's top-tile texture at 2× with nearest
+  filtering (16 px → 32 px), and the stack count in white with a dark shadow in the bottom-right
+  corner only when the stack holds more than one — single items show no number, like Minecraft.
+- **Interaction:** unchanged rules — clicking a hotbar slot selects it, a filled pack slot swaps
+  with the selected hotbar slot, an empty pack slot takes the selected stack. The selected hotbar
+  slot is framed in white; the hovered slot lifts lighter and shows a dark purple-bordered name
+  tooltip.
+- **HUD:** the bottom text hotbar bar hides while the inventory panel is open (the panel carries
+  the hotbar row itself, as Minecraft does) and returns when it closes; a small hint line sits
+  under the panel. The bottom bar stays text until the D37 pixel-art HUD; crafting grid, player
+  preview and armor/offhand slots wait for the crafting slice (D22, D24).
+
+## D118 — Escape opens a pause screen with a game menu
+
+**2027-01-01.** Testing the branch windowed, Autumn found there was no way out of a running world:
+"there is no... escape screen! there is no way to get out of a game once you are in the game!"
+Escape only released the mouse, so the only exit was closing the window.
+
+- **`PauseMenu`** (`scripts/pause_menu.gd`, CanvasLayer, `PROCESS_MODE_ALWAYS`) is added to every
+  running world. Escape in a running world pauses the scene tree and shows a Minecraft-flavoured
+  **Game Menu** over a 55% black dim: **Back to Game**, **Save and Return to World List**, and
+  **Quit to Desktop**, on grey beveled buttons under white outlined title text.
+- **What each choice does:** Escape again or Back to Game unpauses and recaptures the mouse; Save
+  and Return closes the menu, saves edits/mode/inventory through `show_world_list()` and returns to
+  the world list; Quit to Desktop saves the window settings and the world, then quits. While the
+  menu is open the scene tree is paused, so the player, water, day/night clock, chunk streaming and
+  autosave all freeze. `_close_world()` unpauses and drops the menu, so no paused tree can leak
+  into the world list or the next world.
+- **Input order:** the player's old "Escape releases the mouse" branch is removed — Escape is the
+  pause key now. The HUD still gets Escape first when the palette or inventory panel is open, so
+  Escape closes those screens before a second Escape opens the pause menu.
+- **Captured** `s9-pause.png`; `pause_menu_test` covers open/close/Escape and each button, and
+  `main_scene_test` covers Escape pausing/resuming and the Save and Return path saving an edit.
+
+## D119 — A jump clears a one-block step
+
+**2027-01-01.** Also while testing, Autumn said jumping up steps was "super fucking annoying".
+The numbers said why: `jump_velocity` was 5.5 with `gravity` 18, an apex of 5.5² / 36 = **0.84
+blocks**, so a single block of terrain could not be jumped onto at all — the jump fell short and
+you had to build your way up or walk around.
+
+- **`Player.jump_velocity`** is raised from 5.5 to **6.8**, giving an apex of about 1.28 blocks
+  (Minecraft's jump reaches about 1.25), so one-block steps are jumped cleanly with a little
+  margin. Gravity, walk speed and swimming are untouched.
+- No auto-step is added: the classic jump is the way up a block, as in Minecraft.
+- `player_test` now checks the apex clears a block with margin and drives the player at a real
+  one-block step (forward + jump) until it stands on top.
+
+## D120 — The UI scales with the window
+
+**2027-01-01.** Playing fullscreen, Autumn found the UI too small: "ive been full screening the
+app, and the UI looks really small there. can we make the UI scale with window size?"
+
+- **Canvas stretch at the design size.** `project.godot` sets `display/window/stretch/mode =
+  "canvas_items"` and `display/window/stretch/aspect = "expand"` on the existing 1280×720
+  viewport. The 3D world keeps rendering at the window's native resolution; every CanvasLayer UI
+  — the HUD, inventory panel, pause menu and world list — is laid out in 1280×720 design pixels
+  and scaled by the window: 1.5× at 1920×1080, 2× at 2560×1440, 1.36× on a fullscreen 1512×982
+  laptop panel. Aspect expand gives wider or taller windows extra room instead of shrinking the
+  UI; the 640×360 minimum still scales down to 0.5×.
+- **Crisp icons stay crisp:** `InventoryPanel` keeps nearest filtering, so block icons stay
+  pixel-sharp at any scale.
+- `ui_scale_test` asserts the stretch settings and the root window's content scale; checked
+  windowed with a 1920×1080 capture pass (HUD, inventory panel, pause menu and world list all
+  scale together).
+
+## D121 — Pause feature work; focus on performance hill-climbing next
+
+**2027-01-01.** With the first S9 slice accepted ("yes this looks good! properly scales, jumping
+feels better"), Autumn called the next direction: once this PR is done, pause active development
+feature work and instead "focus on hill climbing performance as much as we can."
+
+- **The plan:** after PR #9 merges, no new survival features for now. The next piece of work is a
+  performance hill-climbing pass on the game as it stands: measure a baseline first (frame time
+  and fps around spawn, chunk streaming and mesh building, view-distance 8 chunk load cost,
+  headless test/capture times as the repeatable gate), then make one measured change at a time,
+  keep only what actually improves it, and record each kept step's numbers in a decision as it
+  lands. A change that does not measure better is dropped rather than kept for looking tidy.
+- **What does not change:** the gate stays `make check` green with tests passing and a windowed
+  capture for anything a player sees; feature slices (hunger and health, crafting and tools,
+  mobs; D115) wait until the pass is done or Autumn calls otherwise.
+
+## D122 — S9 review fix: mouse look reads the raw screen delta
+
+**2027-01-01.** pi-review found a real regression from D120's `canvas_items` stretch: Godot
+transforms `InputEventMouseMotion.relative` into the scaled UI space, so passing it to `look()` made
+mouse sensitivity vary with window size (about 0.67× at 1920×1080, 0.5× at 2560×1440, 2× at the
+640×360 minimum). `ui_scale_test` never fed a mouse event so it did not see it.
+
+- **Fix:** `Player.look_motion(event)` reads `screen_relative`, the raw screen-pixel delta, and
+  `_unhandled_input` routes mouse motion through it. Sensitivity is back to 1× at every window
+  size.
+- **Test:** `player_test` feeds a motion event whose `relative` (100) and `screen_relative` (150)
+  differ and asserts the yaw follows the screen delta, plus an empty-motion no-op.
