@@ -1105,3 +1105,18 @@ Two findings from pi-review on PR #8, both fixed with tests:
   `fog_sky_affect` (overworld 0.0, The Dark 1.0), `apply_dimension()` always restores it, and
   the underwater override still sets 1.0 while submerged. `underwater_test` checks the restore on
   surfacing and `dimension_table_test` checks the records own the field.
+
+## D115 — S9 survival scope: inventory and mode switch first; HUD, sound and weather ride along
+
+**2026-12-31.** Autumn answered the S9 gate questions by Q&A.
+
+- **First slice is inventory and the mode switch:** an item-stack inventory in the world, plus the
+  creative/survival mode switch the world metadata already stores.
+- **Item model:** one item table built over the existing blocks — each item has an id, a name, an
+  icon tile and a stack size; every block is also an item, and tools and food are added later as
+  non-block items. No separate item registry from day one.
+- **Rides along inside S9:** the pixel-art HUD (D37), sound effects (D30, D34) and weather (D39)
+  are S9 pieces rather than separate rungs. Music (D31–D33) does not ride along.
+- **Still open:** the order of the slices after the first (hunger and health, crafting and tools,
+  mobs — D22–D25, D36 — are settled in shape but not yet ordered or sliced); settled as each slice
+  starts.
