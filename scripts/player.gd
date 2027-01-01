@@ -31,6 +31,8 @@ var yaw: float = 0.0
 var pitch: float = 0.0
 var third_person: bool = false
 var flying: bool = false
+## False in survival, where flying is not allowed (D116).
+var can_fly: bool = true
 ## Called with (x, y, z) to read the active dimension's block id; left invalid outside a world.
 var water_probe: Callable = Callable()
 var swimming: bool = false
@@ -123,9 +125,18 @@ func toggle_view() -> void:
 
 
 func toggle_fly() -> void:
+	if not can_fly:
+		return
 	flying = not flying
 	if flying:
 		velocity.y = 0.0
+
+
+## Allow or forbid flying (D116): forbidding it turns a flying player back on foot.
+func set_can_fly(value: bool) -> void:
+	can_fly = value
+	if not can_fly:
+		flying = false
 
 
 func _apply_view_mode() -> void:

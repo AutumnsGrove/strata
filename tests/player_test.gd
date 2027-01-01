@@ -90,6 +90,20 @@ func _run() -> void:
 	player._unhandled_input(fly_event)
 	_check("the toggle_fly event turns flying off", not player.flying)
 
+	# S9: survival forbids flying (D116).
+	player.toggle_fly()
+	_check("flying is on before it is forbidden", player.flying)
+	player.set_can_fly(false)
+	_check("forbidding flying while flying turns it off", not player.flying)
+	player._unhandled_input(fly_event)
+	_check("the toggle_fly event is ignored while flying is forbidden", not player.flying)
+	player.toggle_fly()
+	_check("toggle_fly is ignored while flying is forbidden", not player.flying)
+	player.set_can_fly(true)
+	player.toggle_fly()
+	_check("flying works again once it is allowed", player.flying)
+	player.toggle_fly()
+
 	# Mouse look bumps yaw and clamps pitch.
 	player.yaw = 0.0
 	player.pitch = 0.0
