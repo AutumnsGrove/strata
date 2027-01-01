@@ -5,6 +5,7 @@ extends Node3D
 ## MeshInstance3D built by ChunkMesher, and a single StaticBody3D on the world layer carries a
 ## trimesh shape per section that has solid faces — collision comes from `collision_mesh`, so water
 ## renders but does not collide (D57, D64).
+## Only views near the player carry those shapes (`collides`, D124).
 ##
 ## With a `WorldData` attached the view culls faces across its column edges against neighbouring
 ## chunks and skips sections buried under uniform opaque neighbours altogether (D69); without one it
@@ -23,6 +24,9 @@ const _SURROUNDING := [
 
 static var _shared_materials := {}
 
+## D124: whether this view carries collision shapes. Set it before building, or change it later
+## with `set_collides`.
+var collides := true
 ## When true, `_ready` rebuilds a chunk that was attached via `show_chunk` (tests and one-shot
 ## views). Streaming sets this false and calls `begin_build` itself (D83).
 var build_on_ready := true
@@ -33,6 +37,8 @@ var body: StaticBody3D
 ## How many times this view has been (re)built, for tests to observe rebuilds (D105).
 var rebuilds := 0
 var _queue: Array[int] = []
+## Sections already meshed that still need their shapes, after `set_collides(true)`.
+var _collision_queue: Array[int] = []
 var _render_hidden: Array[bool] = []
 var _collision_hidden: Array[bool] = []
 var _building := false
@@ -63,6 +69,7 @@ func rebuild() -> void:
 func begin_build() -> void:
 	_clear()
 	_queue.clear()
+	_collision_queue.clear()
 	_render_hidden.clear()
 	_collision_hidden.clear()
 	_building = false
@@ -95,11 +102,14 @@ func build_step(budget_usec: int = 0) -> bool:
 	if not _building:
 		return false
 	var started := Time.get_ticks_usec()
-	while not _queue.is_empty():
-		_build_section(_queue.pop_front())
+	while not _queue.is_empty() or not _collision_queue.is_empty():
+		if not _collision_queue.is_empty():
+			_build_collision(_collision_queue.pop_front())
+		else:
+			_build_section(_queue.pop_front())
 		if budget_usec <= 0 or Time.get_ticks_usec() - started >= budget_usec:
 			break
-	if _queue.is_empty():
+	if _queue.is_empty() and _collision_queue.is_empty():
 		_building = false
 		return false
 	return true
@@ -109,14 +119,43 @@ func is_building() -> bool:
 	return _building
 
 
+## Give or take collision (D124). Taking it is immediate; giving it queues the sections already
+## meshed for `build_step`, and sections still queued pick it up when they are built.
+func set_collides(value: bool) -> void:
+	if value == collides:
+		return
+	collides = value
+	_collision_queue.clear()
+	if body == null:
+		return
+	if not value:
+		for node in body.get_children():
+			body.remove_child(node)
+			node.queue_free()
+		_building = not _queue.is_empty()
+		return
+	for index in Chunk.SECTIONS:
+		if chunk.sections[index].is_empty() or _queue.has(index) or _hidden(index, true):
+			continue
+		_collision_queue.append(index)
+	_building = not _queue.is_empty() or not _collision_queue.is_empty()
+
+
+func _build_collision(index: int) -> void:
+	var offset := Vector3(0.0, float(Chunk.MIN_Y + index * Section.SIZE), 0.0)
+	_add_collision(index, offset,
+		ChunkMesher.collision_mesh(chunk.sections[index], _neighbour_for(index)))
+
+
 func _build_section(index: int) -> void:
 	var section := chunk.sections[index]
 	var offset := Vector3(0.0, float(Chunk.MIN_Y + index * Section.SIZE), 0.0)
 	var accessor := _neighbour_for(index)
 	if _render_hidden[index]:
-		_add_collision(index, offset, ChunkMesher.collision_mesh(section, accessor))
+		if collides:
+			_build_collision(index)
 		return
-	if _collision_hidden[index]:
+	if _collision_hidden[index] or not collides:
 		_add_render(index, offset, ChunkMesher.build(section, _materials(), accessor))
 		return
 	# One walk builds the render and collision meshes together (D69).
@@ -142,6 +181,8 @@ func rebuild_section(index: int) -> void:
 		rebuild()
 		return
 	rebuilds += 1
+	_queue.erase(index)
+	_collision_queue.erase(index)
 	var label := "Section_%d" % index
 	for node in find_children(label, "MeshInstance3D", false, false):
 		remove_child(node)

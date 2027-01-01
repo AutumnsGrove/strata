@@ -21,7 +21,8 @@ const EYE_CLEARANCE := 1.0
 var _main: Node3D
 var _world: World
 var _player: Player
-var _options := {"distance": 8.0, "fill": 180.0, "stand": 5.0, "walk": 10.0, "fly": 10.0}
+var _options := {"distance": 8.0, "fill": 180.0, "stand": 5.0, "walk": 10.0, "fly": 10.0,
+	"collide": 4.0}
 
 
 func _init() -> void:
@@ -59,11 +60,13 @@ func _run() -> void:
 	RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(), true)
 	var spawn: Vector3 = _main.call("spawn_position")
 	_world.view_distance = distance
+	_world.collision_distance = int(_options["collide"])
 	_world.center = Vector2i(999999, 999999)
 	Perf.enabled = true
 
 	var report := {"distance": distance, "window": str(DisplayServer.window_get_size()),
-		"budget_ms": _world.load_budget_ms, "phases": {}}
+		"budget_ms": _world.load_budget_ms,
+		"collision_distance": _world.collision_distance, "phases": {}}
 	report["phases"]["fill"] = await _phase("fill", float(_options["fill"]),
 		func(_t: float) -> Vector3: return spawn, true)
 	report["phases"]["stand"] = await _phase("stand", float(_options["stand"]),

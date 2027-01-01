@@ -1280,3 +1280,25 @@ Reading the numbers:
   frames and says so; do not compare such a run.
 - **GPU render time reads 0** on this Metal build, so GPU cost is not measured yet.
 - **Noise:** two radius 8 runs agreed within about 2% on fill and walk p99.
+
+## D124 — Only chunks near the player carry collision
+
+**2027-01-01.** A view builds collision shapes only within `World.collision_distance` (4 chunks) of
+the player. It gains them as it comes near and drops them when left behind; `prime` gives them at
+once. Only the body and the camera arm use physics, and block targeting reads voxel data.
+
+Measured against D123, same machine and path:
+
+| radius | fill s | walk p99 ms | static MB | fly: views not yet built |
+|---|---|---|---|---|
+| 8 | 13.0 → 10.8 | 47.2 → 43.1 | 149 → 110 | 113 → 126 |
+| 16 | 53.5 → 46.0 | 28.7 → 26.2 | 426 → 218 | 418 → 512 |
+| 32 | 2,409 → 2,902 views in 180 s | 54.4 → 51.1 | 1,158 → 595 | 1,415 → 1,325 |
+
+- **Kept, with a known cost:** fast flight at 8 and 16 falls further behind, because a chunk built
+  outside the ring needs a second walk over its blocks when it comes in. Meshing off the main
+  thread is the next step and should absorb it.
+- **A ring of 2 was tried and dropped:** fill and walk matched 4, flight was mixed (145 unbuilt at
+  radius 8, 463 at 16), and it leaves less solid ground.
+- **Unfocused frames:** the radius 8 fill (118 frames) and radius 32 standing (75) phases of the
+  ring 4 run were flagged. The radius 8 fill figure is therefore indicative only.
