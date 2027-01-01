@@ -200,12 +200,14 @@ func _process(delta: float) -> void:
 func _stream_with_budget() -> void:
 	var started := Time.get_ticks_usec()
 	var budget := int(load_budget_ms * 1000.0)
+	var span := Perf.begin()
 	while true:
 		var remaining := budget - (Time.get_ticks_usec() - started)
 		if remaining <= 0:
 			break
 		if not _step(remaining):
 			break
+	Perf.end(&"stream", span)
 
 
 ## Take one streaming step within `budget_usec`: finish a section of the view being built, start
@@ -228,6 +230,7 @@ func _step(budget_usec: int = 0) -> bool:
 
 
 func _refresh() -> void:
+	var started := Perf.begin()
 	var radius := view_distance
 	_view_set.clear()
 	for offset in _circle(radius):
@@ -262,6 +265,7 @@ func _refresh() -> void:
 		if a.x != b.x:
 			return a.x < b.x
 		return a.y < b.y)
+	Perf.end(&"refresh", started)
 
 
 ## The offsets inside a circle of `radius` chunks, including the centre.
@@ -381,8 +385,10 @@ func _tick_water_from(delta: float) -> void:
 func tick_water() -> bool:
 	if water == null:
 		return false
+	var started := Perf.begin()
 	var changed := water.step()
 	if changed.is_empty():
+		Perf.end(&"water", started)
 		return false
 	var sections := {}
 	for cell in changed:
@@ -393,6 +399,7 @@ func tick_water() -> bool:
 			view.rebuild_section(key.z)
 	for cell in changed:
 		block_changed.emit(cell.x, cell.y, cell.z, data.get_block(cell.x, cell.y, cell.z))
+	Perf.end(&"water", started)
 	return true
 
 

@@ -166,11 +166,13 @@ func rebuild_section(index: int) -> void:
 func _add_collision(index: int, offset: Vector3, solid: ArrayMesh) -> void:
 	if solid.get_surface_count() == 0:
 		return
+	var started := Perf.begin()
 	var shape := CollisionShape3D.new()
 	shape.name = "Section_%d" % index
 	shape.shape = solid.create_trimesh_shape()
 	shape.position = offset
 	body.add_child(shape)
+	Perf.end(&"shape", started)
 
 
 func _clear() -> void:
