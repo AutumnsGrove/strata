@@ -93,6 +93,7 @@ func start_world(chosen: Dictionary) -> void:
 		inventory = Inventory.creative_default()
 	else:
 		inventory = Inventory.new()
+	inventory.changed.connect(_on_inventory_changed)
 	world = World.new()
 	world.name = "World"
 	world.setup(int(meta.get("seed", 0)))
@@ -158,7 +159,12 @@ func save_world() -> bool:
 	var id := str(meta.get("id", ""))
 	if id == "":
 		return false
+	meta["mode"] = mode
+	if inventory != null:
+		meta["inventory"] = inventory.to_dict()
 	if not store.save_edits(id, world.all_edits()):
+		return false
+	if not store.save_meta(meta):
 		return false
 	dirty = false
 	autosave_elapsed = 0.0
@@ -201,6 +207,10 @@ func _on_block_changed(_x: int, _y: int, _z: int, _id: int) -> void:
 	dirty = true
 
 
+func _on_inventory_changed() -> void:
+	dirty = true
+
+
 func _process(delta: float) -> void:
 	if world == null:
 		return
@@ -237,6 +247,9 @@ func set_mode(new_mode: String) -> bool:
 		interaction.mode = mode
 	if hud != null:
 		hud.set_mode(mode)
+	if inventory != null:
+		meta["inventory"] = inventory.to_dict()
+	store.save_meta(meta)
 	return true
 
 

@@ -3,7 +3,8 @@ extends RefCounted
 
 ## S4/S7: worlds on disk (D28, D87, D90, D107). One folder per world under the store root — by
 ## default `user://worlds/` — holding `world.json` (name, seed, terrain, mode, keep inventory,
-## version) and `edits.bin` (the encoded per-dimension edit lists, D89). Pure file work: no nodes,
+## version, and from S9 the optional inventory record, D116) and `edits.bin` (the encoded
+## per-dimension edit lists, D89). Pure file work: no nodes,
 ## so tests point the root at a temporary folder.
 
 const DEFAULT_DIR := "user://worlds"
@@ -62,6 +63,8 @@ func create(meta: Dictionary) -> Dictionary:
 		"mode": str(meta.get("mode", "creative")),
 		"keep_inventory": bool(meta.get("keep_inventory", false)),
 	}
+	if meta.get("inventory") is Dictionary:
+		record["inventory"] = (meta["inventory"] as Dictionary).duplicate(true)
 	var id := _unique_id(_slug(name))
 	record["id"] = id
 	if not _make_dir(world_dir(id)):
@@ -107,6 +110,8 @@ func load_meta(id: String) -> Dictionary:
 		"mode": str(raw.get("mode", "creative")),
 		"keep_inventory": bool(raw.get("keep_inventory", false)),
 	}
+	if raw.get("inventory") is Dictionary:
+		record["inventory"] = (raw["inventory"] as Dictionary).duplicate(true)
 	return record
 
 
@@ -172,6 +177,8 @@ func _write_meta(id: String, meta: Dictionary) -> bool:
 		"mode": str(meta.get("mode", "creative")),
 		"keep_inventory": bool(meta.get("keep_inventory", false)),
 	}
+	if meta.get("inventory") is Dictionary:
+		record["inventory"] = meta["inventory"]
 	file.store_string(JSON.stringify(record, "  ") + "\n")
 	file.close()
 	return true

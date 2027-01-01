@@ -159,6 +159,9 @@ func _run() -> void:
 		and main.mode == ModeTable.SURVIVAL, main.mode)
 	_check("the world's metadata follows the mode", main.meta.get("mode") == "survival",
 		str(main.meta.get("mode")))
+	_check("the mode is saved into world.json at once",
+		main.store.load_meta("test-world").get("mode") == "survival",
+		str(main.store.load_meta("test-world").get("mode")))
 	_check("the hud follows the mode", hud != null and hud.mode_label != null
 		and hud.mode_label.text == "Survival")
 	_check("the interaction follows the mode", interaction != null
@@ -214,12 +217,17 @@ func _run() -> void:
 		and not (saved.get("dimensions", {}) as Dictionary).is_empty(), str(saved))
 	_check("the world's metadata is on disk", not main.store.load_meta("test-world").is_empty())
 
-	# Reloading the world from its folder brings the edits back.
+	# Reloading the world from its folder brings the edits and the inventory back (D116).
+	main.inventory.add(BlockTable.MACHINE, 2)
+	_check("saving the world with a new stack succeeds", main.save_world())
 	var saved_meta: Dictionary = main.store.load_meta("test-world")
 	main.start_world(saved_meta)
 	await process_frame
 	await process_frame
 	_check("reloading starts a fresh world", main.world != null and main.world != stream_world)
+	_check("the inventory survives a reload", main.inventory != null
+		and main.inventory.total_of(BlockTable.MACHINE) == 2,
+		"machine %d" % (main.inventory.total_of(BlockTable.MACHINE) if main.inventory != null else -1))
 	if main.world != null:
 		_check("the broken ground is still broken",
 			main.world.get_block(hole_x, hole_surface, 5) == BlockTable.AIR)
@@ -376,6 +384,17 @@ func _run() -> void:
 			and main.hud.mode_label.text == "Survival")
 		_check("a survival hud is wired to the inventory",
 			main.hud != null and main.hud.inventory == main.inventory)
+		main.inventory.add(BlockTable.DIRT, 4)
+		_check("saving the survival world succeeds", main.save_world())
+		var survival_saved: Dictionary = main.store.load_meta("survival-test")
+		main.start_world(survival_saved)
+		await process_frame
+		_check("a survival world reloads in survival", main.mode == ModeTable.SURVIVAL,
+			main.mode)
+		_check("a survival inventory survives a reload", main.inventory != null
+			and main.inventory.total_of(BlockTable.DIRT) == 4)
+		_check("a reloaded survival player still cannot fly",
+			(main.get_node_or_null("Player") as Player).can_fly == false)
 		main.show_world_list()
 		await process_frame
 		main.store.delete("survival-test")

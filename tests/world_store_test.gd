@@ -79,6 +79,26 @@ func _run() -> void:
 	_check("listed worlds carry their id", listed[0].has("id") and listed[0].has("seed"))
 
 	_check("loading a world's metadata returns it", store.load_meta("my-world").get("name") == "My World")
+
+	# S9: mode and the inventory ride in world.json (D116).
+	var inv_meta := store.load_meta("my-world")
+	_check("a world without a saved inventory has no inventory key",
+		not inv_meta.has("inventory"), str(inv_meta))
+	inv_meta["mode"] = "survival"
+	inv_meta["inventory"] = {"selected": 2,
+		"slots": [null, {"item": BlockTable.STONE, "count": 12}]}
+	_check("saving metadata keeps the inventory", store.save_meta(inv_meta))
+	var reread := store.load_meta("my-world")
+	_check("the mode round-trips through world.json", reread.get("mode") == "survival", str(reread))
+	var reread_inventory: Dictionary = reread.get("inventory", {})
+	var reread_slots: Array = reread_inventory.get("slots", [])
+	_check("the inventory round-trips through world.json",
+		int(reread_inventory.get("selected", -1)) == 2 and reread_slots.size() == 2
+		and reread_slots[0] == null and int((reread_slots[1] as Dictionary).get("item", 0)) == BlockTable.STONE
+		and int((reread_slots[1] as Dictionary).get("count", 0)) == 12, str(reread_inventory))
+	inv_meta["inventory"] = "not a record"
+	_check("a non-record inventory is not written", store.save_meta(inv_meta)
+		and not store.load_meta("my-world").has("inventory"))
 	_check("loading a missing world returns nothing", store.load_meta("nope").is_empty())
 	_check("an id with a path in it is refused", store.load_meta("../escape").is_empty())
 
