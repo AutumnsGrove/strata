@@ -1120,3 +1120,31 @@ Two findings from pi-review on PR #8, both fixed with tests:
 - **Still open:** the order of the slices after the first (hunger and health, crafting and tools,
   mobs — D22–D25, D36 — are settled in shape but not yet ordered or sliced); settled as each slice
   starts.
+
+## D116 — The first survival slice: items, a stack inventory and the mode switch
+
+**2026-12-31.** Shape of the S9 first slice (D115), settled before code as usual.
+
+- **Item table over blocks.** `ItemTable` gives every placeable block an item record — id, name,
+  icon tile (the block's top tile), a stack size of 64 and the block it places. Block items keep
+  their block id as the item id; non-block items (tools, food) will start at 100 when they arrive.
+  The creative palette becomes `ItemTable.blocks(query)`.
+- **Inventory.** `Inventory` replaces `Hotbar`: 36 stacks — slots 0–8 are the hotbar, 9–35 the
+  pack — with one selected hotbar slot. `add` fills matching stacks then empty slots, `consume`
+  takes from the selected slot, `move` merges or swaps two slots. A creative world starts with the
+  classic hotbar (the eight earth blocks and an empty slot), count one each; a survival world
+  starts empty. The inventory is the same object across a mode switch; counts only bind in
+  survival, and the palette sets a creative slot to one of the chosen item.
+- **Modes.** `ModeTable` holds `creative` and `survival`. The world list now offers Survival
+  instead of "(later)". `M` toggles the mode in a running world; flying is creative-only (`Player`
+  turns flying off and refuses the toggle when it is not allowed), and the mode is saved into
+  `world.json` at once.
+- **Survival rules this slice.** Breaking a block adds its item to the inventory; placing consumes
+  one of the selected stack (refused when the stack is empty); igniting a portal frame consumes
+  nothing. Creative is unchanged: infinite placement and palette assignment.
+- **HUD.** `E` stays the one screen key: the palette in creative, an inventory panel in survival
+  whose pack slots swap with the selected hotbar slot and whose hotbar slots select. Slot labels
+  show stack counts in survival, and a mode label sits beside the dimension label. The text HUD
+  stays until the pixel-art HUD slice (D37).
+- **Saved state.** `world.json` gains an optional `inventory` record (`selected` plus 36 slots,
+  `null` for empty). Old worlds without it load with their mode's default inventory.
