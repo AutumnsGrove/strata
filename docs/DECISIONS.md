@@ -1225,3 +1225,19 @@ app, and the UI looks really small there. can we make the UI scale with window s
 - `ui_scale_test` asserts the stretch settings and the root window's content scale; checked
   windowed with a 1920×1080 capture pass (HUD, inventory panel, pause menu and world list all
   scale together).
+
+## D121 — Pause feature work; focus on performance hill-climbing next
+
+**2027-01-01.** With the first S9 slice accepted ("yes this looks good! properly scales, jumping
+feels better"), Autumn called the next direction: once this PR is done, pause active development
+feature work and instead "focus on hill climbing performance as much as we can."
+
+- **The plan:** after PR #9 merges, no new survival features for now. The next piece of work is a
+  performance hill-climbing pass on the game as it stands: measure a baseline first (frame time
+  and fps around spawn, chunk streaming and mesh building, view-distance 8 chunk load cost,
+  headless test/capture times as the repeatable gate), then make one measured change at a time,
+  keep only what actually improves it, and record each kept step's numbers in a decision as it
+  lands. A change that does not measure better is dropped rather than kept for looking tidy.
+- **What does not change:** the gate stays `make check` green with tests passing and a windowed
+  capture for anything a player sees; feature slices (hunger and health, crafting and tools,
+  mobs; D115) wait until the pass is done or Autumn calls otherwise.

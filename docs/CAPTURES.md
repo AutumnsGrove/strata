@@ -183,5 +183,6 @@ mode tests and the retired hotbar test), `make validate` valid and clean.
 | `s9-pause.png` | Escape in the running survival world opens the Game Menu (D118): the world dimmed behind a centered "Game Menu" title and three grey beveled buttons — Back to Game, Save and Return to World List, Quit to Desktop — with the scene tree paused. |
 
 **Verdict (2027-01-01, D118–D120):** after the Minecraft-style inventory panel, the Escape pause
-screen, the raised jump and UI scaling, she said "yes yes this feels better." Accepted; she also
-reported fullscreen making the UI too small, which became D120 (canvas_items stretch).
+screen, the raised jump and UI scaling she said "yes this looks good! properly scales, jumping
+feels better." Accepted — inventory, mode switch, pause screen, jump and fullscreen UI scaling
+all confirmed in her own hands.
