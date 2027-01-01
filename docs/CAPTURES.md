@@ -178,6 +178,6 @@ mode tests and the retired hotbar test), `make validate` valid and clean.
 | `s9-world-list.png` | The New world form with Mode set to Survival (the option that was "(later)" is now a real choice) beside the still-disabled Cliffs terrain. |
 | `s9-creative.png` | Creative at spawn: the mode label reads "Creative" under "Overworld", the hotbar shows the nine classic slots by name with no counts, and the held grass block sits lower right. |
 | `s9-survival.png` | After M switches to survival and a grass block is broken: the label reads "Survival", every hotbar slot shows its stack (`grass x13`, `dirt x1`, `cobble x7`, `sand x41`, `planks x34`), the broken block is gone from the ground and slot 2 dirt is selected with its held block. |
-| `s9-inventory.png` | E in survival opens the Inventory panel: three rows of pack slots (`10 path x20`, `11 machine x3`, the rest empty) over the nine-slot hotbar with its stacks and the selected slot marked, while the HUD hotbar stays visible below. |
+| `s9-inventory.png` | E in survival opens the Minecraft-style inventory panel (D117): a beveled light-grey panel with three rows of inset dark-grey pack slots (`10 path x20`, `11 machine x3`, counts only above one) over a gap and the nine-slot hotbar row holding the 16×16 block icons and counts, the selected grass slot framed in white, and the bottom HUD bar hidden behind the panel. |
 
 **Verdict:** awaiting Autumn's look.

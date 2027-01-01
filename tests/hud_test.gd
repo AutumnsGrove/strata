@@ -109,6 +109,7 @@ func _run() -> void:
 		hud.slot_labels[0].text.find("x1") >= 0, hud.slot_labels[0].text)
 	hud.inventory.add(BlockTable.STONE, 12)
 	hud.inventory.add(BlockTable.SAND, 64)
+	hud.inventory.add(BlockTable.MACHINE, 3)
 	hud.inventory.select(2)
 	_check("the count follows the stack", hud.slot_labels[2].text.find("x13") >= 0,
 		hud.slot_labels[2].text)
@@ -117,28 +118,37 @@ func _run() -> void:
 		hud.inventory_open and hud.inventory_center.visible)
 	_check("the inventory panel replaces the palette",
 		not hud.palette_open and not hud.palette_center.visible)
-	_check("the inventory panel has thirty-six slots", hud.inventory_buttons.size() == 36,
-		"got %d" % hud.inventory_buttons.size())
+	_check("the panel is the Minecraft-style inventory panel",
+		hud.inventory_panel != null and hud.inventory_panel is InventoryPanel
+		and hud.inventory_panel.inventory == hud.inventory)
+	_check("the hud hotbar hides while the inventory panel is open",
+		not hud.slot_bar.visible)
 	_check("the selected hotbar slot is marked in the panel",
-		bool(hud.inventory_buttons[2].get_meta("selected", false)))
+		hud.inventory_panel.is_selected_slot(2))
 	_check("a pack slot shows its stack",
-		hud.inventory_buttons[9].text.find("sand") >= 0
-		and hud.inventory_buttons[9].text.find("x1") >= 0,
-		hud.inventory_buttons[9].text)
-	hud.inventory_buttons[9].pressed.emit()
+		hud.inventory_panel.item_at(10) == BlockTable.MACHINE
+		and hud.inventory_panel.count_text(10) == "3"
+		and hud.inventory_panel.icon_tile(10) == "machine",
+		hud.inventory_panel.icon_tile(10))
+	_check("a single item in the pack shows no count",
+		hud.inventory_panel.item_at(9) == BlockTable.SAND
+		and hud.inventory_panel.count_text(9) == "")
+	hud.inventory_panel.click_slot(10)
 	_check("clicking a pack slot swaps it with the selected hotbar slot",
-		hud.inventory.item_at(2) == BlockTable.SAND and hud.inventory.count_at(2) == 1
-		and hud.inventory.item_at(9) == BlockTable.STONE and hud.inventory.count_at(9) == 13,
-		"slot 2 %d x%d, slot 9 %d x%d" % [hud.inventory.item_at(2), hud.inventory.count_at(2),
-			hud.inventory.item_at(9), hud.inventory.count_at(9)])
-	hud.inventory_buttons[3].pressed.emit()
+		hud.inventory.item_at(2) == BlockTable.MACHINE and hud.inventory.count_at(2) == 3
+		and hud.inventory.item_at(10) == BlockTable.STONE and hud.inventory.count_at(10) == 13,
+		"slot 2 %d x%d, slot 10 %d x%d" % [hud.inventory.item_at(2), hud.inventory.count_at(2),
+			hud.inventory.item_at(10), hud.inventory.count_at(10)])
+	hud.inventory_panel.click_slot(3)
 	_check("clicking a hotbar slot selects it", hud.inventory.selected == 3)
 	_press_key(hud, KEY_ESCAPE)
 	_check("Escape closes the inventory panel",
 		not hud.inventory_open and not hud.inventory_center.visible)
+	_check("the hud hotbar returns when the panel closes", hud.slot_bar.visible)
 	_press_key(hud, KEY_E)
 	hud.set_mode(ModeTable.CREATIVE)
 	_check("switching mode closes the inventory panel", not hud.inventory_open)
+	_check("switching mode brings the hud hotbar back", hud.slot_bar.visible)
 	_check("switching back names creative", hud.mode_label.text == "Creative")
 	_check("the creative hotbar drops the count", hud.slot_labels[0].text.find("x") < 0,
 		hud.slot_labels[0].text)

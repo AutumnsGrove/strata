@@ -1148,3 +1148,26 @@ Two findings from pi-review on PR #8, both fixed with tests:
   stays until the pixel-art HUD slice (D37).
 - **Saved state.** `world.json` gains an optional `inventory` record (`selected` plus 36 slots,
   `null` for empty). Old worlds without it load with their mode's default inventory.
+
+## D117 — The survival inventory panel is drawn Minecraft-style
+
+**2027-01-01.** Autumn saw the first S9 inventory panel — a grey box of text buttons — and asked
+for it to look more like Minecraft's ("i'd prefer if the inventory looked more like minecraft"),
+pointing me at Minecraft's inventory screens.
+
+- **`InventoryPanel`** (`scripts/inventory_panel.gd`) replaces the text-button panel with the
+  classic Java survival shape, at a 2× GUI scale: a light-grey beveled panel (#c6c6c6, white
+  top/left bevels, #555 shadow bevels, dark outline) holding a 9×3 pack grid over a gap and the
+  9-slot hotbar row, each slot an inset dark-grey square with dark top/left and white bottom/right
+  bevels.
+- **Icons and counts:** each filled slot draws the item's top-tile texture at 2× with nearest
+  filtering (16 px → 32 px), and the stack count in white with a dark shadow in the bottom-right
+  corner only when the stack holds more than one — single items show no number, like Minecraft.
+- **Interaction:** unchanged rules — clicking a hotbar slot selects it, a filled pack slot swaps
+  with the selected hotbar slot, an empty pack slot takes the selected stack. The selected hotbar
+  slot is framed in white; the hovered slot lifts lighter and shows a dark purple-bordered name
+  tooltip.
+- **HUD:** the bottom text hotbar bar hides while the inventory panel is open (the panel carries
+  the hotbar row itself, as Minecraft does) and returns when it closes; a small hint line sits
+  under the panel. The bottom bar stays text until the D37 pixel-art HUD; crafting grid, player
+  preview and armor/offhand slots wait for the crafting slice (D22, D24).
